@@ -119,7 +119,7 @@ Os planos do Clube e o cupom `PRIMEIRA10` não têm tabela: são constantes no `
 6. **`criado_em`** é preenchido pelo banco (`server_default=func.now()`).
 7. **Carrinho no front.** Não tem tabela de carrinho: a API recebe os itens no cálculo e no checkout.
 8. **Status de entrega da caixa do Clube** fica na própria `assinaturas` (`status_entrega`), separado dos pedidos da loja. Assim `pedidos` depende de `assinaturas` (para saber se o cliente é membro), mas `assinaturas` não depende de `pedidos`.
-9. **Login (proposta, decidir na HU02):** token JWT com a lib `PyJWT` e hash de senha com `pwdlib[argon2]`, que são as que a documentação do FastAPI usa hoje.
+9. **Login:** token JWT com a lib `PyJWT` (HS256) e hash de senha com `pwdlib[argon2]`, que são as que a documentação do FastAPI usa hoje. O token leva só o id do usuário (`sub`) e vale 60 minutos, sem refresh e sem logout no servidor. A chave vem de `JWT_SECRET` no `.env`; sem ela, vale uma chave fixa de desenvolvimento (`shared/config.py`), para ninguém precisar mexer no `.env` e o CI não quebrar.
 
 ## Como uma tabela nova entra no projeto
 
