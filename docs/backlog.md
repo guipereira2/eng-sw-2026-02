@@ -54,7 +54,7 @@ Para o código ficar com a mesma cara, independente de quem fez:
     { "detail": [ { "loc": ["body", "cep"], "msg": "String should have at least 8 characters", "type": "string_too_short" } ] }
     ```
 - **Valores em dinheiro no JSON:** sempre como texto com duas casas (`"89.90"`), para não perder centavo no caminho.
-- **Datas no JSON:** `"2026-12-24"` para data e `"2026-11-30T14:00:00"` para data com hora.
+- **Datas no JSON:** `"2026-12-24"` para data. Data com hora vem **em UTC, sem fração de segundo e com `Z` no fim**: `"2026-11-30T14:00:00Z"`. O front converte para o horário de Brasília na hora de mostrar (ex.: `new Date("2026-11-30T14:00:00Z").toLocaleString("pt-BR")`).
 - **Dinheiro:** `Decimal` no Python e `Numeric(10, 2)` no banco. Nunca `float`.
 - **Arredondamento:** todo valor calculado (desconto, frete, total) é arredondado para centavos **logo depois de cada conta**, com meio para cima (`0,005` vira `0,01`). O passo seguinte usa o valor já arredondado. Em Python:
   ```python
@@ -485,8 +485,8 @@ Nenhum dos dois tem corpo na requisição.
 ```json
 // resposta 200
 [
-  { "acao": "assinou", "data": "2026-11-24T10:30:00" },
-  { "acao": "pausou", "data": "2026-11-28T15:02:00" }
+  { "acao": "assinou", "data": "2026-11-24T10:30:00Z" },
+  { "acao": "pausou", "data": "2026-11-28T15:02:00Z" }
 ]
 ```
 
@@ -560,7 +560,7 @@ O carrinho fica no front. A API só recebe os itens na hora de calcular e de fec
 {
   "id": 10,
   "status": "Pago",
-  "criado_em": "2026-11-30T14:00:00",
+  "criado_em": "2026-11-30T14:00:00Z",
   "itens": [
     { "produto_id": 1, "nome": "Ração Premium Cães Adultos 10kg", "quantidade": 1, "preco_unitario": "189.90", "frequencia_dias": 30 }
   ],
@@ -574,6 +574,7 @@ O carrinho fica no front. A API só recebe os itens na hora de calcular e de fec
 
 **Regras:**
 - Lista de itens vazia: `422`.
+- Quantidade de 1 a 99 por item; fora disso, `422`.
 - CEP com 8 dígitos.
 - `forma_pagamento`: `pix`, `cartao` ou `boleto`.
 - Totais calculados com a mesma função da HU12.
@@ -603,7 +604,7 @@ Devolve a lista de pedidos do usuário, do mais novo para o mais antigo. Cada it
   {
     "id": 10,
     "status": "Enviado",
-    "criado_em": "2026-11-30T14:00:00",
+    "criado_em": "2026-11-30T14:00:00Z",
     "itens": [
       { "produto_id": 1, "nome": "Ração Premium Cães Adultos 10kg", "quantidade": 1, "preco_unitario": "189.90", "frequencia_dias": 30 },
       { "produto_id": 7, "nome": "Petisco Bifinho de Frango", "quantidade": 2, "preco_unitario": "19.90", "frequencia_dias": null }
@@ -637,7 +638,7 @@ Nenhum dos dois tem corpo na requisição. Cada um devolve o recurso atualizado:
 {
   "id": 10,
   "status": "Separando",
-  "criado_em": "2026-11-30T14:00:00",
+  "criado_em": "2026-11-30T14:00:00Z",
   "itens": [ ... ],
   "subtotal": "229.70",
   "desconto_programada": "9.50",

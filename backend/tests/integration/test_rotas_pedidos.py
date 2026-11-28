@@ -1,3 +1,4 @@
+import re
 from collections.abc import Iterator
 
 import pytest
@@ -113,6 +114,14 @@ def test_finalizar_pedido_exige_usuario(client: TestClient, racao: int):
     assert resposta.status_code == 401
 
 
+def test_criado_em_sai_em_utc_sem_microssegundos(client: TestClient, racao: int):
+    pedido = client.post(
+        "/api/pedidos", headers=USUARIO, json=corpo_pedido({"produto_id": racao, "quantidade": 1})
+    ).json()
+
+    assert re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", pedido["criado_em"])
+
+
 @pytest.mark.parametrize(
     "alteracao",
     [{"itens": []}, {"cep": "3750000"}, {"forma_pagamento": "dinheiro"}],
@@ -121,6 +130,16 @@ def test_finalizar_pedido_valida_entrada(client: TestClient, racao: int, alterac
     corpo = corpo_pedido({"produto_id": racao, "quantidade": 1}) | alteracao
 
     resposta = client.post("/api/pedidos", headers=USUARIO, json=corpo)
+
+    assert resposta.status_code == 422
+
+
+def test_quantidade_acima_do_limite_responde_422_e_nao_500(client: TestClient, racao: int):
+    resposta = client.post(
+        "/api/pedidos",
+        headers=USUARIO,
+        json=corpo_pedido({"produto_id": racao, "quantidade": 1_000_000}),
+    )
 
     assert resposta.status_code == 422
 

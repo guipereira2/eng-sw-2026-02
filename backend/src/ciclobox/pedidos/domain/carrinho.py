@@ -5,6 +5,8 @@ from decimal import Decimal
 from ciclobox.shared.erros import DadoInvalidoError
 
 FREQUENCIAS_PERMITIDAS = (30, 45, 60)
+QUANTIDADE_MAXIMA = 99
+"""Por item. Também evita valores que não cabem no Numeric(10, 2) do banco."""
 
 
 @dataclass(frozen=True)
@@ -52,8 +54,8 @@ def montar_linhas(
         produto = produtos.get(item.produto_id)
         if produto is None:
             raise DadoInvalidoError(f"Produto {item.produto_id} não encontrado")
-        if item.quantidade < 1:
-            raise DadoInvalidoError("A quantidade precisa ser de pelo menos 1")
+        if not 1 <= item.quantidade <= QUANTIDADE_MAXIMA:
+            raise DadoInvalidoError(f"A quantidade precisa ser de 1 a {QUANTIDADE_MAXIMA}")
         if item.frequencia_dias is not None:
             if item.frequencia_dias not in FREQUENCIAS_PERMITIDAS:
                 raise DadoInvalidoError("A frequência precisa ser de 30, 45 ou 60 dias")

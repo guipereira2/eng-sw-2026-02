@@ -1,17 +1,23 @@
 """Formato do JSON de entrada e saída das rotas de pedidos (ver docs/backlog.md)."""
 
-from datetime import datetime
+from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from ciclobox.pedidos.domain.carrinho import QUANTIDADE_MAXIMA
 from ciclobox.pedidos.domain.pedido import Pedido
+
+
+def _para_utc_sem_microssegundos(momento: datetime) -> datetime:
+    """Sai no JSON como "2026-11-30T14:00:00Z"."""
+    return momento.astimezone(UTC).replace(microsecond=0)
 
 
 class ItemCarrinhoEntrada(BaseModel):
     produto_id: int
-    quantidade: int = Field(gt=0)
+    quantidade: int = Field(gt=0, le=QUANTIDADE_MAXIMA)
     frequencia_dias: Literal[30, 45, 60] | None = None
 
 
@@ -58,7 +64,7 @@ class PedidoResposta(BaseModel):
         return cls(
             id=pedido.id,
             status=pedido.status.value,
-            criado_em=pedido.criado_em,
+            criado_em=_para_utc_sem_microssegundos(pedido.criado_em),
             itens=[
                 ItemPedidoResposta(
                     produto_id=item.produto_id,

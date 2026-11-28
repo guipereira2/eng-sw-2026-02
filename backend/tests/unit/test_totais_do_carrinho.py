@@ -99,6 +99,11 @@ def test_frequencia_fora_das_permitidas(frequencia: int):
         linhas(ItemCarrinho(1, 1, frequencia))
 
 
-def test_quantidade_zero_nao_e_aceita():
-    with pytest.raises(DadoInvalidoError, match="quantidade"):
-        linhas(ItemCarrinho(1, 0))
+@pytest.mark.parametrize("quantidade", [0, 100, 1_000_000])
+def test_quantidade_fora_de_1_a_99_nao_e_aceita(quantidade: int):
+    with pytest.raises(DadoInvalidoError, match="1 a 99"):
+        linhas(ItemCarrinho(1, quantidade))
+
+
+def test_quantidade_99_e_aceita():
+    assert linhas(ItemCarrinho(1, 99))[0].quantidade == 99
