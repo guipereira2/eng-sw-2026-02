@@ -12,6 +12,7 @@ from ciclobox.pedidos.adapters.integracoes import CatalogoViaFachada, ClubeProvi
 from ciclobox.pedidos.adapters.pedido_repository import SqlAlchemyPedidoRepository
 from ciclobox.pedidos.adapters.schemas import (
     CarrinhoEntrada,
+    CompraProgramadaResposta,
     FinalizarPedidoEntrada,
     PedidoResposta,
     TotaisResposta,
@@ -19,6 +20,7 @@ from ciclobox.pedidos.adapters.schemas import (
 from ciclobox.pedidos.application.avancar_status_pedido import avancar_status_pedido
 from ciclobox.pedidos.application.calcular_totais import calcular_totais_do_carrinho
 from ciclobox.pedidos.application.finalizar_pedido import finalizar_pedido
+from ciclobox.pedidos.application.listar_compras_programadas import listar_compras_programadas
 from ciclobox.pedidos.application.listar_pedidos import listar_pedidos
 from ciclobox.pedidos.domain.carrinho import ItemCarrinho
 from ciclobox.pedidos.domain.pedido import FormaPagamento
@@ -81,3 +83,11 @@ def listar_meus_pedidos(session: Sessao, usuario_id: UsuarioLogado) -> list[Pedi
 def avancar_status(pedido_id: int, session: Sessao, usuario_id: UsuarioLogado) -> PedidoResposta:
     pedido = avancar_status_pedido(usuario_id, pedido_id, SqlAlchemyPedidoRepository(session))
     return PedidoResposta.de(pedido)
+
+
+@router.get("/compras-programadas")
+def listar_minhas_compras_programadas(
+    session: Sessao, usuario_id: UsuarioLogado
+) -> list[CompraProgramadaResposta]:
+    compras = listar_compras_programadas(usuario_id, SqlAlchemyCompraProgramadaRepository(session))
+    return [CompraProgramadaResposta.de(compra) for compra in compras]

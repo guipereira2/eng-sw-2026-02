@@ -1,3 +1,4 @@
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ciclobox.pedidos.adapters.models import CompraProgramadaModel
@@ -5,10 +6,7 @@ from ciclobox.pedidos.domain.compra_programada import CompraProgramada, StatusCo
 
 
 class SqlAlchemyCompraProgramadaRepository:
-    """Implementa `ciclobox.pedidos.ports.CompraProgramadaRepository` com Postgres.
-
-    Por enquanto só cria. Buscar, listar e alterar entram com as HU16 a HU18.
-    """
+    """Implementa `ciclobox.pedidos.ports.CompraProgramadaRepository` com Postgres."""
 
     def __init__(self, session: Session) -> None:
         self._session = session
@@ -28,6 +26,14 @@ class SqlAlchemyCompraProgramadaRepository:
         model = self._session.merge(model)
         self._session.flush()
         return _para_entidade(model)
+
+    def listar_do_usuario(self, usuario_id: int) -> list[CompraProgramada]:
+        consulta = (
+            select(CompraProgramadaModel)
+            .where(CompraProgramadaModel.usuario_id == usuario_id)
+            .order_by(CompraProgramadaModel.id)
+        )
+        return [_para_entidade(model) for model in self._session.scalars(consulta)]
 
 
 def _para_entidade(model: CompraProgramadaModel) -> CompraProgramada:
