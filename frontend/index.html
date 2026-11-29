@@ -836,14 +836,7 @@ $("cFinish").onclick = () => {
   const total = renderCart();
   const o = {num: orderSeq++, total, pag: $("cPag").value, stage: 0, items: ids.map(id => ({n: prodById(id).n + (cartFreq[id] ? " (programada)" : ""), q: cart[id]}))};
   orders.push(o);
-  ids.forEach(id => {
-    if(cartFreq[id]){
-      const next = new Date(); next.setDate(next.getDate() + cartFreq[id]);
-      progs.push({id: progSeq++, prod: id, q: cart[id], freq: cartFreq[id], next, status: "ativa"});
-    }
-    delete cart[id]; delete cartFreq[id];
-  });
-  renderProgs();
+  ids.forEach(id => { delete cart[id]; delete cartFreq[id]; });
   updateCartBtn();
   $("cart").close();
   renderOrders();
@@ -866,8 +859,6 @@ $("heroCats").addEventListener("click", e => {
 
 /* compra programada */
 const cartFreq = {};
-const progs = [];
-let progSeq = 1;
 function freqSelect(id){
   const f = cartFreq[id] || 0;
   const opts = [[0,"Compra única"],[30,"Programar a cada 30 dias (5% off)"],[45,"Programar a cada 45 dias (5% off)"],[60,"Programar a cada 60 dias (5% off)"]];
@@ -879,43 +870,39 @@ $("cartLines").addEventListener("change", e => {
   if(v) cartFreq[s.dataset.freq] = v; else delete cartFreq[s.dataset.freq];
   renderCart();
 });
+// TODO: botões de pausar, retomar, pular, cancelar e trocar frequência (HU17 e HU18).
+const programadas = { estado: "deslogado", lista: [] };
+
+// new Date("2026-12-30") seria meia-noite UTC, que no Brasil vira o dia 29.
+function dataDaApi(texto){ const [a, m, d] = texto.split("-").map(Number); return new Date(a, m - 1, d); }
+
+async function carregarProgramadas(){
+  if(!auth.usuario){ programadas.estado = "deslogado"; programadas.lista = []; renderProgs(); return; }
+  programadas.estado = "carregando"; renderProgs();
+  try {
+    const r = await api("GET", "/api/compras-programadas");
+    programadas.estado = r.ok ? "ok" : "erro";
+    programadas.lista = r.ok ? r.dados : [];
+  } catch { programadas.estado = "erro"; programadas.lista = []; }
+  renderProgs();
+}
+
 function renderProgs(){
   const el = $("progs");
-  const ativos = progs.filter(g => g.status !== "cancelada");
-  if(!ativos.length){
-    el.innerHTML = `<p class="sub" style="margin-top:8px">Nenhuma compra programada. Na loja, itens como ração e areia podem ser programados direto no carrinho.</p>`;
+  const aviso = texto => `<p class="sub" style="margin-top:8px">${texto}</p>`;
+  if(programadas.estado === "deslogado"){ el.innerHTML = aviso("Entre na sua conta para ver suas compras programadas."); return; }
+  if(programadas.estado === "carregando"){ el.innerHTML = aviso("Carregando suas compras programadas..."); return; }
+  if(programadas.estado === "erro"){ el.innerHTML = aviso("Não foi possível carregar suas compras programadas. Tente recarregar a página."); return; }
+  if(!programadas.lista.length){
+    el.innerHTML = aviso("Nenhuma compra programada. Na loja, itens como ração e areia podem ser programados direto no carrinho.");
     return;
   }
-  el.innerHTML = ativos.map(g => {
-    const p = prodById(g.prod);
-    const preco = p.p * g.q * 0.95 * (isAssinante() ? 0.9 : 1);
-    return `<div class="order">
-      <div class="ohead"><span>${p.em} ${g.q}× ${p.n}</span><span>${brl(preco)} por entrega</span></div>
-      <div class="oitems">${g.status === "pausada" ? "Pausada" : `Próxima entrega em ${fmtData(g.next)}`}, a cada ${g.freq} dias.</div>
-      <div class="prog-actions">
-        <select class="freq" data-pfreq="${g.id}" aria-label="Frequência">${[30,45,60].map(v=>`<option value="${v}" ${v===g.freq?"selected":""}>A cada ${v} dias</option>`).join("")}</select>
-        <button class="btn btn-ghost btn-sm" data-pact="pause" data-id="${g.id}">${g.status==="pausada"?"Retomar":"Pausar"}</button>
-        <button class="btn btn-ghost btn-sm" data-pact="skip" data-id="${g.id}" ${g.status!=="ativa"?"disabled":""}>Pular próxima</button>
-        <button class="btn btn-danger btn-sm" data-pact="cancel" data-id="${g.id}">Cancelar</button>
-      </div>
-    </div>`;
-  }).join("");
+  el.innerHTML = programadas.lista.map(g => `
+    <div class="order">
+      <div class="ohead"><span>🔁 ${g.quantidade}× ${esc(g.nome_produto)}</span>${g.status === "pausada" ? `<span class="status st-pausada">Pausada</span>` : ""}</div>
+      <div class="oitems">${g.status === "pausada" ? "Pausada" : `Próxima entrega em ${fmtData(dataDaApi(g.proxima_entrega))}`}, a cada ${g.frequencia_dias} dias.</div>
+    </div>`).join("");
 }
-$("progs").addEventListener("click", e => {
-  const b = e.target.closest("[data-pact]"); if(!b) return;
-  const g = progs.find(x => x.id == b.dataset.id);
-  if(b.dataset.pact === "pause"){ g.status = g.status === "pausada" ? "ativa" : "pausada"; toast(g.status === "pausada" ? "Compra programada pausada" : "Compra programada retomada"); }
-  if(b.dataset.pact === "skip"){ g.next = new Date(g.next); g.next.setDate(g.next.getDate() + g.freq); toast(`Próxima entrega em ${fmtData(g.next)}`); }
-  if(b.dataset.pact === "cancel"){ if(!confirm("Cancelar esta compra programada?")) return; g.status = "cancelada"; toast("Compra programada cancelada"); }
-  renderProgs();
-});
-$("progs").addEventListener("change", e => {
-  const s = e.target.closest("[data-pfreq]"); if(!s) return;
-  const g = progs.find(x => x.id == s.dataset.pfreq);
-  const diff = +s.value - g.freq;
-  g.freq = +s.value; g.next = new Date(g.next); g.next.setDate(g.next.getDate() + diff);
-  renderProgs(); toast(`Frequência alterada para ${g.freq} dias`);
-});
 
 /* wiring */
 bindSeg($("segPet"), v => { state.pet = v; renderBuilder(); });
@@ -967,10 +954,11 @@ async function carregarUsuario(){
     else if(r.status === 401){ apagarToken(); auth.usuario = null; } // token expirado ou inválido
   } catch { auth.usuario = null; } // API fora do ar: tenta de novo na próxima vez que a página abrir
   renderContaTopo();
+  carregarProgramadas();
 }
 
 function sair(){
-  apagarToken(); auth.usuario = null; renderContaTopo(); toast("Você saiu da sua conta");
+  apagarToken(); auth.usuario = null; renderContaTopo(); carregarProgramadas(); toast("Você saiu da sua conta");
 }
 
 const ERRO_POR_CAMPO = {
