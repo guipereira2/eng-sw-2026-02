@@ -11,15 +11,27 @@ As regras de negócio vieram do protótipo em `frontend/index.html`, que foi só
 | Fluxo | Histórias | Módulo |
 |---|---|---|
 | Antes de começar (implementado) | T01, T02, T03 | vários |
-| Login e cadastro | HU01, HU02 | `contas` |
+| Login e cadastro (implementado) | HU01, HU02 | `contas` |
 | Catálogo | HU03 | `catalogo` |
 | Assinar o Clube | HU04, HU05, HU06 | `assinaturas` |
 | Gerenciar a assinatura | HU07, HU08, HU09, HU10, HU11 | `assinaturas` |
-| Carrinho e pedidos da loja | HU12, HU13, HU14, HU15 | `pedidos` |
+| Carrinho e pedidos da loja (implementado, com provisórios) | HU12, HU13, HU14, HU15 | `pedidos` |
 | Compra programada | HU16, HU17, HU18 | `pedidos` |
 | Pagamentos | HU19 | `pagamentos` |
 
 As histórias marcadas com **(se der tempo)** podem ficar de fora se o prazo apertar.
+
+## Decisões provisórias
+
+Escolhas feitas porque uma parte de outro fluxo ainda não existia. Cada uma diz o que fazer quando essa parte ficar pronta.
+
+| Onde | O que foi feito | Por quê | Quando resolver |
+|---|---|---|---|
+| Desconto e frete de membro na loja | `ClubeProvisorio` (em `pedidos/adapters/integracoes.py`) responde sempre "não é membro". Pela API, o desconto de 10% e o frete grátis de membro nunca aparecem. A regra em si está pronta e testada. | O `eh_membro` da fachada de `assinaturas` (HU06) ainda não existe. | Quando a HU06 publicar `assinaturas.facade.eh_membro`: criar uma classe que chame a fachada, como a `CatalogoViaFachada`, e usar no lugar do `ClubeProvisorio` em `pedidos/adapters/rotas.py`. |
+| Fachada do `catalogo` | A função `buscar_produtos(session, ids)` foi criada pelo fluxo de pedidos, junto com `buscar_por_ids` no repositório. | O carrinho precisa de preço e nome, e a HU03 ainda não tinha sido feita. | Quem pegar a HU03 não precisa refazer: só seguir com listagem, filtros e rotas. |
+| Compra programada | Ao finalizar o pedido, cada item com frequência já gera uma compra programada. A entidade `CompraProgramada`, a tabela `compras_programadas` e o repositório (só `salvar`) já existem. | Decisão do grupo de adiantar a criação junto com a HU13. | Quem pegar a HU16 a HU18 continua desses arquivos: falta listar, pausar, retomar, pular, cancelar e trocar frequência. |
+| Pagamento do pedido | O pedido nasce `Pago`, mas nenhum pagamento é registrado. | O módulo `pagamentos` (HU19) ainda não existe. | Quando a HU19 existir: chamar `registrar_pagamento` no fim de `pedidos/application/finalizar_pedido.py`. |
+| Caixa do Clube | `POST /api/assinaturas/minha/avancar-entrega` (parte da HU15) não foi feito. | Fica no módulo `assinaturas`, do fluxo da Thaís. | Junto com a HU06. A sequência de status pode copiar a do `pedidos/domain/pedido.py`. |
 
 ## Padrões para todos
 
@@ -41,7 +53,7 @@ Para o código ficar com a mesma cara, independente de quem fez:
     { "detail": [ { "loc": ["body", "cep"], "msg": "String should have at least 8 characters", "type": "string_too_short" } ] }
     ```
 - **Valores em dinheiro no JSON:** sempre como texto com duas casas (`"89.90"`), para não perder centavo no caminho.
-- **Datas no JSON:** `"2026-12-24"` para data e `"2026-11-30T14:00:00"` para data com hora.
+- **Datas no JSON:** `"2026-12-24"` para data. Data com hora vem **em UTC, sem fração de segundo e com `Z` no fim**: `"2026-11-30T14:00:00Z"`. O front converte para o horário de Brasília na hora de mostrar (ex.: `new Date("2026-11-30T14:00:00Z").toLocaleString("pt-BR")`).
 - **Dinheiro:** `Decimal` no Python e `Numeric(10, 2)` no banco. Nunca `float`.
 - **Arredondamento:** todo valor calculado (desconto, frete, total) é arredondado para centavos **logo depois de cada conta**, com meio para cima (`0,005` vira `0,01`). O passo seguinte usa o valor já arredondado. Em Python:
   ```python
@@ -52,6 +64,12 @@ Para o código ficar com a mesma cara, independente de quem fez:
   ```
   Exemplo: 5% de R$ 189,90 = R$ 9,495 → **R$ 9,50**. O desconto de membro é calculado sobre R$ 229,70 − R$ 9,50, e não sobre R$ 229,70 − R$ 9,495.
   A função `arredondar` já existe em `ciclobox/shared/dinheiro.py`. Todos os módulos usam essa.
+- **Erros de regra no `domain/`:** lançar um dos erros de `ciclobox/shared/erros.py`. A API transforma sozinha no status certo, com `{"detail": "mensagem"}`:
+  - `DadoInvalidoError` → `422` (ex.: produto que não aceita compra programada).
+  - `RegraDeNegocioError` → `409` (ex.: avançar pedido já entregue).
+  - `NaoEncontradoError` → `404` (ex.: pedido de outro usuário).
+- **Sessão de banco nas rotas:** usar a dependência `get_session` de `ciclobox/shared/database.py`. Ela faz commit se a rota terminar bem e rollback se der erro. Exemplo em `pedidos/adapters/rotas.py`.
+- **Login nas rotas:** usar `UsuarioLogado` de `ciclobox/contas/facade.py` como tipo do parâmetro (`usuario_id: UsuarioLogado`). A rota recebe o id do dono do token, ou responde `401` sozinha. Para login opcional, `UsuarioLogadoOpcional` (`None` sem token). Exemplo em `pedidos/adapters/rotas.py`.
 - **Entre módulos:** guardar só o id (ex.: `usuario_id`), sem chave estrangeira para tabela de outro módulo.
 - **Migration:** uma por PR. Antes do merge, atualizar a branch com a `main`; se outra migration entrou antes, regerar a sua.
 
@@ -74,7 +92,7 @@ Depois do T03 pronto, cada um segue o mesmo caminho. O passo a passo está no fi
 
 ## Fluxo: Login e cadastro
 
-### HU01: Cadastro de cliente
+### HU01: Cadastro de cliente (implementado)
 
 > Como cliente, quero criar uma conta para acompanhar meus pedidos e minha assinatura.
 
@@ -89,19 +107,19 @@ Depois do T03 pronto, cada um segue o mesmo caminho. O passo a passo está no fi
 ```
 
 **Regras:**
-- Nome obrigatório.
-- E-mail em formato válido (senão `422`) e único (senão `409`).
-- Senha com pelo menos 8 caracteres, guardada com hash, nunca em texto puro.
+- Nome obrigatório (sem contar espaços), até 120 caracteres.
+- E-mail em formato válido (`algo@algo.algo`, senão `422`) e único (senão `409`). É guardado sem espaços nas pontas e em minúsculas, então `Ana@Email.com` e `ana@email.com` são a mesma conta.
+- Senha com 8 a 128 caracteres, guardada com hash (Argon2), nunca em texto puro.
 
 **Tarefas:**
-- [ ] Entidade `Usuario` no `domain/`.
-- [ ] Tabela `usuarios` (id, nome, email único, senha_hash, criado_em) e migration.
-- [ ] Repositório com `salvar` e `buscar_por_email`.
-- [ ] Caso de uso `cadastrar_usuario`.
-- [ ] Rota e schemas Pydantic de entrada e saída. A resposta nunca devolve a senha.
-- [ ] Testes: cadastro ok, e-mail repetido, e-mail inválido.
+- [x] Entidade `Usuario` no `domain/`.
+- [x] Tabela `usuarios` (id, nome, email único, senha_hash, criado_em) e migration.
+- [x] Repositório com `salvar`, `buscar_por_email` e `buscar_por_id`.
+- [x] Caso de uso `cadastrar_usuario`.
+- [x] Rota e schemas Pydantic de entrada e saída. A resposta nunca devolve a senha.
+- [x] Testes: cadastro ok, e-mail repetido (inclusive com outra caixa), e-mail inválido, senha curta.
 
-### HU02: Login
+### HU02: Login (implementado)
 
 > Como cliente, quero entrar na minha conta para acessar "Minha conta".
 
@@ -125,14 +143,19 @@ Depois do T03 pronto, cada um segue o mesmo caminho. O passo a passo está no fi
 ```
 
 **Regras:**
-- E-mail ou senha errados: `401`, com a mesma mensagem nos dois casos (não dizer qual está errado).
+- E-mail ou senha errados: `401` com `"E-mail ou senha inválidos"` nos dois casos (não dizer qual está errado).
+- O token vale 60 minutos e não tem refresh nem logout no servidor: para sair, o front descarta o token.
+- Rota protegida sem token: `401` com `"Faça login para continuar"`. Token inválido ou expirado (ou de usuário que não existe mais, no `/eu`): `401` com `"Sessão expirada, faça login novamente"`. Os `401` vêm com o header `WWW-Authenticate: Bearer`.
+- No `/api/docs`, o botão "Authorize" aceita colar o `access_token`.
 
 **Tarefas:**
-- [ ] Escolher as libs de token (JWT) e de hash de senha e avisar o grupo antes de adicionar no `pyproject.toml`.
-- [ ] Caso de uso `autenticar`.
-- [ ] Dependência do FastAPI `usuario_logado` que lê o token e devolve o usuário. **Todo mundo vai usar** nas rotas de "Minha conta", então é bom sair cedo.
-- [ ] Rotas de login e `/eu`.
-- [ ] Testes: login ok, senha errada, rota protegida sem token.
+- [x] Escolher as libs de token (JWT) e de hash de senha e avisar o grupo antes de adicionar no `pyproject.toml`: `PyJWT` e `pwdlib[argon2]` (ver decisão 9 do [modelo-de-dados.md](modelo-de-dados.md)).
+- [x] Caso de uso `autenticar`.
+- [x] Dependência do FastAPI que lê o token: `UsuarioLogado` e `UsuarioLogadoOpcional` em `contas/facade.py`. Devolvem só o id do usuário (`int`), sem ir ao banco. Ver "Login nas rotas" nos padrões.
+- [x] Rotas de login e `/eu`.
+- [x] Rotas de `pedidos` usando o login de verdade, no lugar do header provisório `X-Usuario-Id`.
+- [x] Tela mínima no protótipo (`frontend/index.html`): botão "Entrar" no topo, com as abas Entrar e Criar conta.
+- [x] Testes: login ok, senha errada, e-mail inexistente, `/eu` ok, sem token, com token inválido e com token expirado.
 
 ## Fluxo: Catálogo
 
@@ -185,7 +208,7 @@ Depois do T03 pronto, cada um segue o mesmo caminho. O passo a passo está no fi
 - [ ] Repositório com `listar(pet, categoria)` e `buscar_por_id`.
 - [ ] Regra do filtro "ambos" no `domain/` ou na consulta.
 - [ ] Rotas.
-- [ ] `facade.py` com `buscar_produtos(ids)`, que o fluxo de pedidos vai usar para pegar preço e se aceita programada.
+- [x] `facade.py` com `buscar_produtos(ids)`, que o fluxo de pedidos vai usar para pegar preço e se aceita programada. Feito junto com o fluxo de pedidos (ver "Decisões provisórias").
 - [ ] Testes: filtro por cão traz "ambos", filtro por categoria, produto inexistente.
 
 ## Fluxo: Assinar o Clube
@@ -467,8 +490,8 @@ Nenhum dos dois tem corpo na requisição.
 ```json
 // resposta 200
 [
-  { "acao": "assinou", "data": "2026-11-24T10:30:00" },
-  { "acao": "pausou", "data": "2026-11-28T15:02:00" }
+  { "acao": "assinou", "data": "2026-11-24T10:30:00Z" },
+  { "acao": "pausou", "data": "2026-11-28T15:02:00Z" }
 ]
 ```
 
@@ -481,7 +504,7 @@ Nenhum dos dois tem corpo na requisição.
 
 O carrinho fica no front. A API só recebe os itens na hora de calcular e de fechar o pedido. Assim não precisa de tabela de carrinho.
 
-### HU12: Calcular os totais do carrinho
+### HU12: Calcular os totais do carrinho (implementado, membro provisório)
 
 > Como cliente, quero ver descontos e frete antes de fechar o pedido.
 
@@ -516,12 +539,12 @@ O carrinho fica no front. A API só recebe os itens na hora de calcular e de fec
 - Os preços vêm do banco (fachada do `catalogo`), nunca do front.
 
 **Tarefas:**
-- [ ] Função de cálculo no `domain/`, sem banco.
-- [ ] Caso de uso que busca os produtos no `catalogo` e o status de membro em `assinaturas`.
-- [ ] Rota.
-- [ ] Testes: sem desconto, só programada, só membro, os dois juntos, frete grátis no limite de R$ 150.
+- [x] Função de cálculo no `domain/`, sem banco.
+- [x] Caso de uso que busca os produtos no `catalogo` e o status de membro em `assinaturas`. O status de membro é provisório (ver "Decisões provisórias").
+- [x] Rota.
+- [x] Testes: sem desconto, só programada, só membro, os dois juntos, frete grátis no limite de R$ 150.
 
-### HU13: Finalizar pedido da loja
+### HU13: Finalizar pedido da loja (implementado, sem pagamento)
 
 > Como cliente, quero finalizar minha compra.
 
@@ -542,7 +565,7 @@ O carrinho fica no front. A API só recebe os itens na hora de calcular e de fec
 {
   "id": 10,
   "status": "Pago",
-  "criado_em": "2026-11-30T14:00:00",
+  "criado_em": "2026-11-30T14:00:00Z",
   "itens": [
     { "produto_id": 1, "nome": "Ração Premium Cães Adultos 10kg", "quantidade": 1, "preco_unitario": "189.90", "frequencia_dias": 30 }
   ],
@@ -556,6 +579,7 @@ O carrinho fica no front. A API só recebe os itens na hora de calcular e de fec
 
 **Regras:**
 - Lista de itens vazia: `422`.
+- Quantidade de 1 a 99 por item; fora disso, `422`.
 - CEP com 8 dígitos.
 - `forma_pagamento`: `pix`, `cartao` ou `boleto`.
 - Totais calculados com a mesma função da HU12.
@@ -563,14 +587,15 @@ O carrinho fica no front. A API só recebe os itens na hora de calcular e de fec
 - Cada item com frequência gera uma compra programada (HU16), com próxima entrega = hoje + frequência.
 
 **Tarefas:**
-- [ ] Entidades `Pedido` e `ItemPedido` no `domain/`.
-- [ ] Tabelas `pedidos` e `itens_pedido` e migration.
-- [ ] Repositório.
-- [ ] Caso de uso `finalizar_pedido`: calcula, salva o pedido, cria as compras programadas e registra o pagamento (HU19).
-- [ ] Rota.
-- [ ] Testes: pedido ok, carrinho vazio, CEP inválido, item programado gera compra programada.
+- [x] Entidades `Pedido` e `ItemPedido` no `domain/`.
+- [x] Tabelas `pedidos` e `itens_pedido` e migration.
+- [x] Repositório.
+- [x] Caso de uso `finalizar_pedido`: calcula, salva o pedido e cria as compras programadas.
+- [ ] Registrar o pagamento (HU19), quando o módulo `pagamentos` existir.
+- [x] Rota.
+- [x] Testes: pedido ok, carrinho vazio, CEP inválido, item programado gera compra programada.
 
-### HU14: Listar meus pedidos
+### HU14: Listar meus pedidos (implementado)
 
 > Como cliente, quero ver meus pedidos e onde cada um está.
 
@@ -584,7 +609,7 @@ Devolve a lista de pedidos do usuário, do mais novo para o mais antigo. Cada it
   {
     "id": 10,
     "status": "Enviado",
-    "criado_em": "2026-11-30T14:00:00",
+    "criado_em": "2026-11-30T14:00:00Z",
     "itens": [
       { "produto_id": 1, "nome": "Ração Premium Cães Adultos 10kg", "quantidade": 1, "preco_unitario": "189.90", "frequencia_dias": 30 },
       { "produto_id": 7, "nome": "Petisco Bifinho de Frango", "quantidade": 2, "preco_unitario": "19.90", "frequencia_dias": null }
@@ -599,11 +624,11 @@ Devolve a lista de pedidos do usuário, do mais novo para o mais antigo. Cada it
 ```
 
 **Tarefas:**
-- [ ] Repositório com `listar_do_usuario`.
-- [ ] Rota.
-- [ ] Teste: um usuário não vê o pedido do outro.
+- [x] Repositório com `listar_do_usuario`.
+- [x] Rota.
+- [x] Teste: um usuário não vê o pedido do outro.
 
-### HU15: Avançar o status do pedido
+### HU15: Avançar o status do pedido (implementado só para a loja)
 
 > Como operador da demo, quero avançar o status de um pedido para simular a entrega.
 
@@ -618,7 +643,7 @@ Nenhum dos dois tem corpo na requisição. Cada um devolve o recurso atualizado:
 {
   "id": 10,
   "status": "Separando",
-  "criado_em": "2026-11-30T14:00:00",
+  "criado_em": "2026-11-30T14:00:00Z",
   "itens": [ ... ],
   "subtotal": "229.70",
   "desconto_programada": "9.50",
@@ -648,9 +673,8 @@ Nenhum dos dois tem corpo na requisição. Cada um devolve o recurso atualizado:
 - `Entregue` não avança mais: `409`.
 
 **Tarefas:**
-- [ ] A sequência de status e a função `proximo_status` no `domain/` de cada módulo (são poucas linhas, pode repetir).
-- [ ] Casos de uso e rotas.
-- [ ] Testes: cada passo e o `409` no final.
+- [x] Pedidos da loja: sequência de status e `avancar_status()` em `pedidos/domain/pedido.py`, caso de uso, rota e testes (cada passo, `409` no final e `404` para pedido de outro usuário).
+- [ ] Caixa do Clube: `POST /api/assinaturas/minha/avancar-entrega`, no módulo `assinaturas` (ver "Decisões provisórias").
 
 ## Fluxo: Compra programada
 
@@ -681,9 +705,10 @@ Fica no módulo `pedidos`. Todas as rotas precisam de login.
 - Canceladas não aparecem.
 
 **Tarefas:**
-- [ ] Entidade `CompraProgramada` no `domain/`.
-- [ ] Tabela `compras_programadas` e migration (pode ir junto com a da HU13, combinar com quem pegou).
-- [ ] Repositório e rota.
+- [x] Entidade `CompraProgramada` no `domain/` (`pedidos/domain/compra_programada.py`). Feito junto com a HU13.
+- [x] Tabela `compras_programadas` e migration. Feito junto com a HU13.
+- [ ] Repositório: falta `listar_do_usuario` (o `salvar` já existe em `pedidos/adapters/compra_programada_repository.py`).
+- [ ] Rota.
 - [ ] Teste: cancelada não aparece.
 
 ### HU17: Pausar, retomar, pular e cancelar
