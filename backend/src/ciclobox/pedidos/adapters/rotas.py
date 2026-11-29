@@ -4,6 +4,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, status
 from sqlalchemy.orm import Session
 
+from ciclobox.contas.facade import UsuarioLogado, UsuarioLogadoOpcional
 from ciclobox.pedidos.adapters.compra_programada_repository import (
     SqlAlchemyCompraProgramadaRepository,
 )
@@ -15,7 +16,6 @@ from ciclobox.pedidos.adapters.schemas import (
     PedidoResposta,
     TotaisResposta,
 )
-from ciclobox.pedidos.adapters.usuario_provisorio import UsuarioId, UsuarioIdOpcional
 from ciclobox.pedidos.application.avancar_status_pedido import avancar_status_pedido
 from ciclobox.pedidos.application.calcular_totais import calcular_totais_do_carrinho
 from ciclobox.pedidos.application.finalizar_pedido import finalizar_pedido
@@ -37,7 +37,7 @@ def _itens(corpo: CarrinhoEntrada) -> list[ItemCarrinho]:
 
 @router.post("/carrinho/totais")
 def calcular_totais(
-    corpo: CarrinhoEntrada, session: Sessao, usuario_id: UsuarioIdOpcional
+    corpo: CarrinhoEntrada, session: Sessao, usuario_id: UsuarioLogadoOpcional
 ) -> TotaisResposta:
     resumo = calcular_totais_do_carrinho(
         _itens(corpo), usuario_id, CatalogoViaFachada(session), ClubeProvisorio()
@@ -55,7 +55,7 @@ def calcular_totais(
 
 @router.post("/pedidos", status_code=status.HTTP_201_CREATED)
 def criar_pedido(
-    corpo: FinalizarPedidoEntrada, session: Sessao, usuario_id: UsuarioId
+    corpo: FinalizarPedidoEntrada, session: Sessao, usuario_id: UsuarioLogado
 ) -> PedidoResposta:
     pedido = finalizar_pedido(
         usuario_id=usuario_id,
@@ -72,12 +72,12 @@ def criar_pedido(
 
 
 @router.get("/pedidos")
-def listar_meus_pedidos(session: Sessao, usuario_id: UsuarioId) -> list[PedidoResposta]:
+def listar_meus_pedidos(session: Sessao, usuario_id: UsuarioLogado) -> list[PedidoResposta]:
     pedidos = listar_pedidos(usuario_id, SqlAlchemyPedidoRepository(session))
     return [PedidoResposta.de(pedido) for pedido in pedidos]
 
 
 @router.post("/pedidos/{pedido_id}/avancar-status")
-def avancar_status(pedido_id: int, session: Sessao, usuario_id: UsuarioId) -> PedidoResposta:
+def avancar_status(pedido_id: int, session: Sessao, usuario_id: UsuarioLogado) -> PedidoResposta:
     pedido = avancar_status_pedido(usuario_id, pedido_id, SqlAlchemyPedidoRepository(session))
     return PedidoResposta.de(pedido)

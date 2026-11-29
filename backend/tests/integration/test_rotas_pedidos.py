@@ -7,14 +7,18 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ciclobox.catalogo.adapters.models import ProdutoModel
+from ciclobox.contas.adapters.autenticacao import get_emissor_de_token
+from ciclobox.contas.adapters.token_jwt import TokenJwt
 from ciclobox.main import create_app
 from ciclobox.pedidos.adapters.models import CompraProgramadaModel
 from ciclobox.shared.database import get_session
 
 pytestmark = pytest.mark.integration
 
-USUARIO = {"X-Usuario-Id": "42"}
-OUTRO_USUARIO = {"X-Usuario-Id": "43"}
+# A dependência de login só lê o token, então os ids não precisam existir em `usuarios`.
+TOKENS = TokenJwt("chave-dos-testes-de-pedidos-com-32-bytes")
+USUARIO = {"Authorization": f"Bearer {TOKENS.emitir(42)}"}
+OUTRO_USUARIO = {"Authorization": f"Bearer {TOKENS.emitir(43)}"}
 
 
 @pytest.fixture
@@ -26,6 +30,7 @@ def client(session: Session) -> TestClient:
 
     app = create_app()
     app.dependency_overrides[get_session] = sessao_do_teste
+    app.dependency_overrides[get_emissor_de_token] = lambda: TOKENS
     return TestClient(app)
 
 

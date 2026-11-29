@@ -216,6 +216,12 @@ dialog{max-height:90vh;overflow:auto}
 footer{padding:36px 0 48px;color:var(--muted);font-size:14px;text-align:center}
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%) translateY(120%);background:var(--ink);color:var(--bg);padding:12px 20px;border-radius:999px;font-weight:600;transition:transform .3s;z-index:20;max-width:calc(100% - 32px);text-align:center}
 .toast.show{transform:translateX(-50%) translateY(0)}
+
+/* login */
+.conta-topo{display:flex;align-items:center;gap:10px}
+.conta-topo .ola{font-weight:700;font-size:15px;white-space:nowrap}
+#segLogin{margin:10px 0 4px}
+@media (max-width:720px){.conta-topo .ola{display:none}.conta-topo .btn-sm{padding:6px 12px;font-size:14px}}
 </style>
 </head>
 <body>
@@ -234,6 +240,9 @@ footer{padding:36px 0 48px;color:var(--muted);font-size:14px;text-align:center}
       <a class="link" href="#conta">Minha conta</a>
     </nav>
     <button class="cart-btn" id="cartBtn" type="button" aria-label="Abrir carrinho">🛒 <span class="n" id="cartCount">0</span></button>
+    <div class="conta-topo" id="contaTopo">
+      <button class="btn btn-ghost btn-sm" type="button" id="entrarBtn">Entrar</button>
+    </div>
   </div>
 </header>
 
@@ -454,6 +463,35 @@ footer{padding:36px 0 48px;color:var(--muted);font-size:14px;text-align:center}
       <button class="btn btn-primary" type="button" id="cFinish">Finalizar compra</button>
     </div>
   </div>
+</dialog>
+
+<dialog id="login" aria-labelledby="lgTitle">
+  <form class="mbody" id="lgForm" novalidate>
+    <h2 id="lgTitle">Entrar</h2>
+    <div class="seg" id="segLogin">
+      <button type="button" data-v="entrar" aria-pressed="true">Entrar</button>
+      <button type="button" data-v="criar" aria-pressed="false">Criar conta</button>
+    </div>
+    <div id="lgNomeBox" hidden>
+      <label class="f">Nome
+        <input class="in" id="lgNome" autocomplete="name" placeholder="Seu nome" maxlength="120">
+        <div class="hint err" id="lgNomeErr"></div>
+      </label>
+    </div>
+    <label class="f">E-mail
+      <input class="in" id="lgEmail" type="email" autocomplete="email" placeholder="voce@email.com">
+      <div class="hint err" id="lgEmailErr"></div>
+    </label>
+    <label class="f">Senha
+      <input class="in" id="lgSenha" type="password" autocomplete="current-password" placeholder="Pelo menos 8 caracteres">
+      <div class="hint err" id="lgSenhaErr"></div>
+    </label>
+    <div class="hint err" id="lgErr"></div>
+    <div class="mfoot">
+      <button class="btn btn-ghost" type="button" id="lgCancel">Voltar</button>
+      <button class="btn btn-primary" type="submit" id="lgConfirm">Entrar</button>
+    </div>
+  </form>
 </dialog>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -889,11 +927,127 @@ $("plansGrid").addEventListener("click", e => {
   document.getElementById("montar").scrollIntoView();
 });
 
+/* login (HU01 e HU02): a única parte do protótipo que conversa com a API */
+const TOKEN_KEY = "ciclobox.token";
+const auth = { usuario: null, modo: "entrar" };
+let tokenEmMemoria = null; // vale quando o navegador bloqueia o localStorage
+
+function lerToken(){ try { return localStorage.getItem(TOKEN_KEY) ?? tokenEmMemoria; } catch { return tokenEmMemoria; } }
+function guardarToken(t){ tokenEmMemoria = t; try { localStorage.setItem(TOKEN_KEY, t); } catch {} }
+function apagarToken(){ tokenEmMemoria = null; try { localStorage.removeItem(TOKEN_KEY); } catch {} }
+
+async function api(metodo, caminho, corpo){
+  const headers = {};
+  const token = lerToken();
+  if(token) headers.Authorization = `Bearer ${token}`;
+  if(corpo !== undefined) headers["Content-Type"] = "application/json";
+  const r = await fetch(caminho, { method: metodo, headers, body: corpo === undefined ? undefined : JSON.stringify(corpo) });
+  const dados = await r.json().catch(() => null);
+  return { ok: r.ok, status: r.status, dados };
+}
+
+const primeiroNome = nome => String(nome).trim().split(/\s+/)[0];
+
+function renderContaTopo(){
+  const box = $("contaTopo");
+  if(auth.usuario){
+    box.innerHTML = `<span class="ola">Olá, ${esc(primeiroNome(auth.usuario.nome))}</span><button class="btn btn-ghost btn-sm" type="button" id="sairBtn">Sair</button>`;
+    $("sairBtn").onclick = sair;
+  } else {
+    box.innerHTML = `<button class="btn btn-ghost btn-sm" type="button" id="entrarBtn">Entrar</button>`;
+    $("entrarBtn").onclick = () => abrirLogin("entrar");
+  }
+}
+
+async function carregarUsuario(){
+  if(!lerToken()){ auth.usuario = null; renderContaTopo(); return; }
+  try {
+    const r = await api("GET", "/api/contas/eu");
+    if(r.ok) auth.usuario = r.dados;
+    else if(r.status === 401){ apagarToken(); auth.usuario = null; } // token expirado ou inválido
+  } catch { auth.usuario = null; } // API fora do ar: tenta de novo na próxima vez que a página abrir
+  renderContaTopo();
+}
+
+function sair(){
+  apagarToken(); auth.usuario = null; renderContaTopo(); toast("Você saiu da sua conta");
+}
+
+const ERRO_POR_CAMPO = {
+  nome: ["lgNomeErr", "Informe seu nome (até 120 caracteres)."],
+  email: ["lgEmailErr", "Informe um e-mail válido, como voce@email.com."],
+  senha: ["lgSenhaErr", "A senha precisa ter de 8 a 128 caracteres."]
+};
+
+function limparErrosLogin(){ ["lgNomeErr", "lgEmailErr", "lgSenhaErr", "lgErr"].forEach(id => { $(id).textContent = ""; }); }
+
+function mostrarErrosLogin(dados){
+  const detail = dados && dados.detail;
+  if(Array.isArray(detail)){ // 422 do FastAPI: uma entrada por campo, com o campo no fim de "loc"
+    detail.forEach(erro => {
+      const campo = Array.isArray(erro.loc) ? erro.loc[erro.loc.length - 1] : "";
+      const alvo = ERRO_POR_CAMPO[campo];
+      if(alvo) $(alvo[0]).textContent = alvo[1];
+      else $("lgErr").textContent = "Confira os dados e tente de novo.";
+    });
+  } else {
+    $("lgErr").textContent = typeof detail === "string" ? detail : "Algo deu errado. Tente de novo.";
+  }
+}
+
+function setModoLogin(modo){
+  auth.modo = modo;
+  const criar = modo === "criar";
+  setSeg($("segLogin"), modo);
+  $("lgTitle").textContent = criar ? "Criar conta" : "Entrar";
+  $("lgConfirm").textContent = criar ? "Criar conta" : "Entrar";
+  $("lgNomeBox").hidden = !criar;
+  $("lgSenha").autocomplete = criar ? "new-password" : "current-password";
+  limparErrosLogin();
+}
+
+function abrirLogin(modo){
+  $("lgForm").reset();
+  setModoLogin(modo);
+  $("login").showModal();
+  $(modo === "criar" ? "lgNome" : "lgEmail").focus();
+}
+
+bindSeg($("segLogin"), setModoLogin);
+$("lgCancel").onclick = () => $("login").close();
+$("lgForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  limparErrosLogin();
+  const criar = auth.modo === "criar";
+  const email = $("lgEmail").value.trim(), senha = $("lgSenha").value;
+  const botao = $("lgConfirm");
+  botao.disabled = true;
+  try {
+    if(criar){
+      const conta = await api("POST", "/api/contas", { nome: $("lgNome").value.trim(), email, senha });
+      if(!conta.ok){ mostrarErrosLogin(conta.dados); return; }
+    }
+    // Depois de criar a conta, já entra com os mesmos dados.
+    const login = await api("POST", "/api/contas/login", { email, senha });
+    if(!login.ok){ mostrarErrosLogin(login.dados); return; }
+    guardarToken(login.dados.access_token);
+    await carregarUsuario();
+    $("login").close();
+    if(auth.usuario) toast(`${criar ? "Conta criada! " : ""}Olá, ${primeiroNome(auth.usuario.nome)}!`);
+  } catch {
+    $("lgErr").textContent = "Não foi possível falar com o servidor. A API está rodando?";
+  } finally {
+    botao.disabled = false;
+  }
+});
+
 renderBuilder();
 renderAccount();
 renderStore();
 renderOrders();
 renderProgs();
+renderContaTopo();
+carregarUsuario();
 </script>
 </body>
 </html>
