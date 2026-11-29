@@ -1,19 +1,14 @@
-from decimal import Decimal
-
 from fastapi import APIRouter
-from pydantic import BaseModel
 
+from ciclobox.assinaturas.adapters.schemas import (
+    PlanoResposta,
+    SimulacaoEntrada,
+    SimulacaoResposta,
+)
 from ciclobox.assinaturas.domain.plano import PLANOS
+from ciclobox.assinaturas.domain.simulacao import simular_assinatura
 
 router = APIRouter(prefix="/api", tags=["assinaturas"])
-
-
-class PlanoResposta(BaseModel):
-    codigo: str
-    nome: str
-    preco_caixa: Decimal
-    caixas_por_cobranca: int
-    frete_gratis: bool
 
 
 @router.get("/planos")
@@ -28,3 +23,16 @@ def listar_planos() -> list[PlanoResposta]:
         )
         for plano in PLANOS.values()
     ]
+
+
+@router.post("/assinaturas/simulacao")
+def simular(corpo: SimulacaoEntrada) -> SimulacaoResposta:
+    simulacao = simular_assinatura(corpo.pet, corpo.porte, corpo.plano, corpo.cupom)
+    return SimulacaoResposta(
+        valor_por_caixa=simulacao.valor_por_caixa,
+        caixas_por_cobranca=simulacao.caixas_por_cobranca,
+        subtotal=simulacao.subtotal,
+        frete=simulacao.frete,
+        desconto_cupom=simulacao.desconto_cupom,
+        total=simulacao.total,
+    )
