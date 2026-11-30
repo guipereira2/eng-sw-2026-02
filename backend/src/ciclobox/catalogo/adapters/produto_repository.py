@@ -1,4 +1,4 @@
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -27,6 +27,16 @@ class SqlAlchemyProdutoRepository:
             return []
         models = self._session.scalars(select(ProdutoModel).where(ProdutoModel.id.in_(ids)))
         return [_para_entidade(model) for model in models]
+
+    def listar(
+        self, pets: Collection[Pet] | None = None, categoria: Categoria | None = None
+    ) -> list[Produto]:
+        consulta = select(ProdutoModel).order_by(ProdutoModel.id)
+        if pets is not None:
+            consulta = consulta.where(ProdutoModel.pet.in_([pet.value for pet in pets]))
+        if categoria is not None:
+            consulta = consulta.where(ProdutoModel.categoria == categoria.value)
+        return [_para_entidade(model) for model in self._session.scalars(consulta)]
 
     def salvar(self, produto: Produto) -> Produto:
         model = ProdutoModel(

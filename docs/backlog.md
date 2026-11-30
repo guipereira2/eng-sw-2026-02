@@ -12,7 +12,7 @@ As regras de negócio vieram do protótipo em `frontend/index.html`, que foi só
 |---|---|---|
 | Antes de começar (implementado) | T01, T02, T03 | vários |
 | Login e cadastro (implementado) | HU01, HU02 | `contas` |
-| Catálogo | HU03 | `catalogo` |
+| Catálogo (implementado) | HU03 | `catalogo` |
 | Assinar o Clube | HU04, HU05, HU06 | `assinaturas` |
 | Gerenciar a assinatura | HU07, HU08, HU09, HU10, HU11 | `assinaturas` |
 | Carrinho e pedidos da loja (implementado, com provisórios) | HU12, HU13, HU14, HU15 | `pedidos` |
@@ -159,7 +159,7 @@ Depois do T03 pronto, cada um segue o mesmo caminho. O passo a passo está no fi
 
 ## Fluxo: Catálogo
 
-### HU03: Listar produtos com filtros
+### HU03: Listar produtos com filtros (implementado)
 
 > Como cliente, quero filtrar os produtos por pet e categoria para achar o que preciso.
 
@@ -202,14 +202,16 @@ Depois do T03 pronto, cada um segue o mesmo caminho. O passo a passo está no fi
 - `pet` aceita `cao` ou `gato`. Sem o filtro, vem tudo.
 - Produtos com `pet = "ambos"` aparecem tanto no filtro de cão quanto no de gato.
 - `categoria` aceita: Alimentação, Petiscos, Brinquedos, Higiene, Acessórios.
+- Valor de filtro fora dessas listas (inclusive `pet=ambos`): `422`.
+- Não precisa de login. A lista vem na ordem do cadastro (id).
 
 **Tarefas:**
-- [ ] Usar a entidade e a tabela do T03.
-- [ ] Repositório com `listar(pet, categoria)` e `buscar_por_id`.
-- [ ] Regra do filtro "ambos" no `domain/` ou na consulta.
-- [ ] Rotas.
+- [x] Usar a entidade e a tabela do T03.
+- [x] Repositório com `listar(pets, categoria)` e `buscar_por_id`.
+- [x] Regra do filtro "ambos" no `domain/` (`pets_que_aparecem_no_filtro`, em `catalogo/domain/produto.py`). A consulta só recebe a lista de pets.
+- [x] Rotas.
 - [x] `facade.py` com `buscar_produtos(ids)`, que o fluxo de pedidos vai usar para pegar preço e se aceita programada. Feito junto com o fluxo de pedidos (ver "Decisões provisórias").
-- [ ] Testes: filtro por cão traz "ambos", filtro por categoria, produto inexistente.
+- [x] Testes: filtro por cão traz "ambos", filtro por categoria, produto inexistente.
 
 ## Fluxo: Assinar o Clube
 

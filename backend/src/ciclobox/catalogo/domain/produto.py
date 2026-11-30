@@ -17,6 +17,11 @@ class Categoria(StrEnum):
     ACESSORIOS = "Acessórios"
 
 
+def pets_que_aparecem_no_filtro(pet: Pet) -> set[Pet]:
+    """HU03. Produto de `ambos` aparece tanto no filtro de cão quanto no de gato."""
+    return {pet, Pet.AMBOS}
+
+
 @dataclass
 class Produto:
     nome: str
