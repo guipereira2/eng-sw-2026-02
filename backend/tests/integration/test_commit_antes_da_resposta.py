@@ -9,11 +9,14 @@ import asyncio
 import json
 from uuid import uuid4
 
+import pytest
 from sqlalchemy import delete, select
 
 from ciclobox.contas.adapters.models import UsuarioModel
 from ciclobox.main import create_app
 from ciclobox.shared.database import get_engine
+
+pytestmark = pytest.mark.integration
 
 
 def _existe_no_banco(email: str) -> bool:
