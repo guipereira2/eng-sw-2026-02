@@ -894,7 +894,7 @@ function renderProgs(){
   if(programadas.estado === "carregando"){ el.innerHTML = aviso("Carregando suas compras programadas..."); return; }
   if(programadas.estado === "erro"){ el.innerHTML = aviso("Não foi possível carregar suas compras programadas. Tente recarregar a página."); return; }
   if(!programadas.lista.length){
-    el.innerHTML = aviso("Nenhuma compra programada. Na loja, itens como ração e areia podem ser programados direto no carrinho.");
+    el.innerHTML = aviso("Você ainda não tem compras programadas.");
     return;
   }
   el.innerHTML = programadas.lista.map(g => `
