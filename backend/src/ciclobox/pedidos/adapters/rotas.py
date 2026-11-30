@@ -1,8 +1,6 @@
 from datetime import date
-from typing import Annotated
 
-from fastapi import APIRouter, Depends, status
-from sqlalchemy.orm import Session
+from fastapi import APIRouter, status
 
 from ciclobox.contas.facade import UsuarioLogado, UsuarioLogadoOpcional
 from ciclobox.pedidos.adapters.compra_programada_repository import (
@@ -24,11 +22,9 @@ from ciclobox.pedidos.application.listar_compras_programadas import listar_compr
 from ciclobox.pedidos.application.listar_pedidos import listar_pedidos
 from ciclobox.pedidos.domain.carrinho import ItemCarrinho
 from ciclobox.pedidos.domain.pedido import FormaPagamento
-from ciclobox.shared.database import get_session
+from ciclobox.shared.database import Sessao
 
 router = APIRouter(prefix="/api", tags=["pedidos"])
-
-Sessao = Annotated[Session, Depends(get_session)]
 
 
 def _itens(corpo: CarrinhoEntrada) -> list[ItemCarrinho]:

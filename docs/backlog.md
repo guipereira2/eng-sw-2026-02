@@ -68,7 +68,7 @@ Para o código ficar com a mesma cara, independente de quem fez:
   - `DadoInvalidoError` → `422` (ex.: produto que não aceita compra programada).
   - `RegraDeNegocioError` → `409` (ex.: avançar pedido já entregue).
   - `NaoEncontradoError` → `404` (ex.: pedido de outro usuário).
-- **Sessão de banco nas rotas:** usar a dependência `get_session` de `ciclobox/shared/database.py`. Ela faz commit se a rota terminar bem e rollback se der erro. Exemplo em `pedidos/adapters/rotas.py`.
+- **Sessão de banco nas rotas:** usar o tipo `Sessao` de `ciclobox/shared/database.py` no parâmetro da rota (`session: Sessao`), não `Depends(get_session)` direto. Ele faz commit se a rota terminar bem e rollback se der erro, e o commit acontece antes de a resposta sair, então o front pode chamar outra rota logo em seguida sem ler dado velho. Exemplo em `pedidos/adapters/rotas.py`.
 - **Login nas rotas:** usar `UsuarioLogado` de `ciclobox/contas/facade.py` como tipo do parâmetro (`usuario_id: UsuarioLogado`). A rota recebe o id do dono do token, ou responde `401` sozinha. Para login opcional, `UsuarioLogadoOpcional` (`None` sem token). Exemplo em `pedidos/adapters/rotas.py`.
 - **Entre módulos:** guardar só o id (ex.: `usuario_id`), sem chave estrangeira para tabela de outro módulo.
 - **Migration:** uma por PR. Antes do merge, atualizar a branch com a `main`; se outra migration entrou antes, regerar a sua.

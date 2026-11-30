@@ -1,7 +1,6 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, status
-from sqlalchemy.orm import Session
 
 from ciclobox.contas.adapters.autenticacao import (
     CREDENCIAIS_INVALIDAS,
@@ -22,11 +21,10 @@ from ciclobox.contas.application.autenticar import autenticar, buscar_usuario_lo
 from ciclobox.contas.application.cadastrar_usuario import cadastrar_usuario
 from ciclobox.contas.domain.erros import CredenciaisInvalidasError
 from ciclobox.contas.ports import EmissorDeToken
-from ciclobox.shared.database import get_session
+from ciclobox.shared.database import Sessao
 
 router = APIRouter(prefix="/api", tags=["contas"])
 
-Sessao = Annotated[Session, Depends(get_session)]
 Tokens = Annotated[EmissorDeToken, Depends(get_emissor_de_token)]
 
 
