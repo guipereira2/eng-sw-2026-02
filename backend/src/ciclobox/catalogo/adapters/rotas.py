@@ -1,18 +1,15 @@
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Query
-from sqlalchemy.orm import Session
+from fastapi import APIRouter, Query
 
 from ciclobox.catalogo.adapters.produto_repository import SqlAlchemyProdutoRepository
 from ciclobox.catalogo.adapters.schemas import ProdutoResposta
 from ciclobox.catalogo.application.buscar_produto import buscar_produto
 from ciclobox.catalogo.application.listar_produtos import listar_produtos
 from ciclobox.catalogo.domain.produto import Categoria, Pet
-from ciclobox.shared.database import get_session
+from ciclobox.shared.database import Sessao
 
 router = APIRouter(prefix="/api", tags=["catalogo"])
-
-Sessao = Annotated[Session, Depends(get_session)]
 
 
 @router.get("/produtos")

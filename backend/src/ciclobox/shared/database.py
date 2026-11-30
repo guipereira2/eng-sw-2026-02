@@ -1,6 +1,8 @@
 from collections.abc import Iterator
 from functools import lru_cache
+from typing import Annotated
 
+from fastapi import Depends
 from sqlalchemy import Engine, create_engine, text
 from sqlalchemy.orm import DeclarativeBase, Session
 
@@ -23,6 +25,15 @@ def get_session() -> Iterator[Session]:
     """
     with Session(get_engine()) as session, session.begin():
         yield session
+
+
+Sessao = Annotated[Session, Depends(get_session, scope="function")]
+"""Sessão para as rotas. Use esta, não `Depends(get_session)` direto.
+
+Com `scope="function"`, o commit acontece antes de a resposta sair. No escopo padrão do
+FastAPI, a dependência só fecha depois de a resposta ser enviada, e o cliente que dispara
+outra requisição logo em seguida pode ler o banco ainda sem a mudança.
+"""
 
 
 def ping_database() -> None:
