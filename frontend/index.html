@@ -870,15 +870,15 @@ $("cartLines").addEventListener("change", e => {
   if(v) cartFreq[s.dataset.freq] = v; else delete cartFreq[s.dataset.freq];
   renderCart();
 });
-// TODO: botões de pausar, retomar, pular, cancelar e trocar frequência (HU17 e HU18).
+// TODO: trocar frequência (HU18).
 const programadas = { estado: "deslogado", lista: [] };
 
 // new Date("2026-12-30") seria meia-noite UTC, que no Brasil vira o dia 29.
 function dataDaApi(texto){ const [a, m, d] = texto.split("-").map(Number); return new Date(a, m - 1, d); }
 
-async function carregarProgramadas(){
+async function carregarProgramadas(silencioso = false){
   if(!auth.usuario){ programadas.estado = "deslogado"; programadas.lista = []; renderProgs(); return; }
-  programadas.estado = "carregando"; renderProgs();
+  if(!silencioso){ programadas.estado = "carregando"; renderProgs(); }
   try {
     const r = await api("GET", "/api/compras-programadas");
     programadas.estado = r.ok ? "ok" : "erro";
@@ -901,8 +901,38 @@ function renderProgs(){
     <div class="order">
       <div class="ohead"><span>🔁 ${g.quantidade}× ${esc(g.nome_produto)}</span>${g.status === "pausada" ? `<span class="status st-pausada">Pausada</span>` : ""}</div>
       <div class="oitems">${g.status === "pausada" ? "Pausada" : `Próxima entrega em ${fmtData(dataDaApi(g.proxima_entrega))}`}, a cada ${g.frequencia_dias} dias.</div>
+      <div class="prog-actions">
+        ${g.status === "pausada"
+          ? `<button class="btn btn-ghost btn-sm" type="button" data-acao="retomar" data-id="${g.id}">Retomar</button>`
+          : `<button class="btn btn-ghost btn-sm" type="button" data-acao="pausar" data-id="${g.id}">Pausar</button>
+             <button class="btn btn-ghost btn-sm" type="button" data-acao="pular" data-id="${g.id}">Pular próxima</button>`}
+        <button class="btn btn-danger btn-sm" type="button" data-acao="cancelar" data-id="${g.id}">Cancelar</button>
+      </div>
     </div>`).join("");
 }
+
+const MENSAGEM_DA_ACAO = {
+  pausar: () => "Compra programada pausada",
+  retomar: g => `Compra programada retomada. Próxima entrega em ${fmtData(dataDaApi(g.proxima_entrega))}`,
+  pular: g => `Entrega pulada. Próxima em ${fmtData(dataDaApi(g.proxima_entrega))}`,
+  cancelar: () => "Compra programada cancelada"
+};
+
+$("progs").addEventListener("click", async e => {
+  const botao = e.target.closest("[data-acao]"); if(!botao) return;
+  const acao = botao.dataset.acao;
+  if(acao === "cancelar" && !confirm("Cancelar esta compra programada? Não dá para desfazer.")) return;
+  botao.disabled = true;
+  try {
+    const r = await api("POST", `/api/compras-programadas/${botao.dataset.id}/${acao}`);
+    if(r.ok) toast(MENSAGEM_DA_ACAO[acao](r.dados));
+    else if(r.status === 401){ apagarToken(); auth.usuario = null; renderContaTopo(); toast("Sua sessão expirou. Entre de novo."); }
+    else toast(typeof r.dados?.detail === "string" ? r.dados.detail : "Não foi possível concluir a ação.");
+  } catch {
+    toast("Não foi possível falar com o servidor.");
+  }
+  await carregarProgramadas(true);
+});
 
 /* wiring */
 bindSeg($("segPet"), v => { state.pet = v; renderBuilder(); });
