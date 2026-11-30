@@ -16,7 +16,7 @@ As regras de negócio vieram do protótipo em `frontend/index.html`, que foi só
 | Assinar o Clube | HU04, HU05, HU06 | `assinaturas` |
 | Gerenciar a assinatura | HU07, HU08, HU09, HU10, HU11 | `assinaturas` |
 | Carrinho e pedidos da loja (implementado, com provisórios) | HU12, HU13, HU14, HU15 | `pedidos` |
-| Compra programada (HU16 implementada) | HU16, HU17, HU18 | `pedidos` |
+| Compra programada (HU16 e HU17 implementadas) | HU16, HU17, HU18 | `pedidos` |
 | Pagamentos | HU19 | `pagamentos` |
 
 As histórias marcadas com **(se der tempo)** podem ficar de fora se o prazo apertar.
@@ -714,7 +714,7 @@ Fica no módulo `pedidos`. Todas as rotas precisam de login.
 - [x] Rota.
 - [x] Teste: cancelada não aparece.
 
-### HU17: Pausar, retomar, pular e cancelar
+### HU17: Pausar, retomar, pular e cancelar (implementado)
 
 > Como cliente, quero controlar minhas compras programadas.
 
@@ -747,13 +747,14 @@ Nenhum tem corpo na requisição.
 
 **Regras:**
 - `ativa` ⇄ `pausada`. `ativa` ou `pausada` → `cancelada`, sem volta. Transição inválida: `409`.
-- Pular soma a frequência (30, 45 ou 60 dias) à próxima entrega.
+- Pular soma a frequência (30, 45 ou 60 dias) à próxima entrega. Só vale para compra ativa: pausada ou cancelada dá `409`.
+- Ao retomar, se a próxima entrega venceu durante a pausa, ela passa a ser hoje + frequência. Se ainda não venceu, fica como estava.
 - Compra programada de outro usuário: `404`.
 
 **Tarefas:**
-- [ ] Métodos na entidade.
-- [ ] Casos de uso e rotas.
-- [ ] Testes de cada transição.
+- [x] Métodos na entidade (`pausar`, `retomar`, `pular`, `cancelar` em `pedidos/domain/compra_programada.py`).
+- [x] Casos de uso e rotas.
+- [x] Testes de cada transição.
 
 ### HU18: Trocar a frequência (se der tempo)
 

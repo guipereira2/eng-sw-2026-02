@@ -1,7 +1,7 @@
 from datetime import date
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Path, status
 from sqlalchemy.orm import Session
 
 from ciclobox.contas.facade import UsuarioLogado, UsuarioLogadoOpcional
@@ -17,6 +17,12 @@ from ciclobox.pedidos.adapters.schemas import (
     PedidoResposta,
     TotaisResposta,
 )
+from ciclobox.pedidos.application.alterar_compra_programada import (
+    cancelar_compra_programada,
+    pausar_compra_programada,
+    pular_entrega_programada,
+    retomar_compra_programada,
+)
 from ciclobox.pedidos.application.avancar_status_pedido import avancar_status_pedido
 from ciclobox.pedidos.application.calcular_totais import calcular_totais_do_carrinho
 from ciclobox.pedidos.application.finalizar_pedido import finalizar_pedido
@@ -29,6 +35,8 @@ from ciclobox.shared.database import get_session
 router = APIRouter(prefix="/api", tags=["pedidos"])
 
 Sessao = Annotated[Session, Depends(get_session)]
+# Limite do integer do Postgres: id maior responde 422 em vez de estourar a consulta.
+IdCompraProgramada = Annotated[int, Path(ge=1, le=2_147_483_647)]
 
 
 def _itens(corpo: CarrinhoEntrada) -> list[ItemCarrinho]:
@@ -91,3 +99,36 @@ def listar_minhas_compras_programadas(
 ) -> list[CompraProgramadaResposta]:
     compras = listar_compras_programadas(usuario_id, SqlAlchemyCompraProgramadaRepository(session))
     return [CompraProgramadaResposta.de(compra) for compra in compras]
+
+
+@router.post("/compras-programadas/{compra_id}/pausar")
+def pausar(
+    compra_id: IdCompraProgramada, session: Sessao, usuario_id: UsuarioLogado
+) -> CompraProgramadaResposta:
+    compras = SqlAlchemyCompraProgramadaRepository(session)
+    return CompraProgramadaResposta.de(pausar_compra_programada(usuario_id, compra_id, compras))
+
+
+@router.post("/compras-programadas/{compra_id}/retomar")
+def retomar(
+    compra_id: IdCompraProgramada, session: Sessao, usuario_id: UsuarioLogado
+) -> CompraProgramadaResposta:
+    compras = SqlAlchemyCompraProgramadaRepository(session)
+    compra = retomar_compra_programada(usuario_id, compra_id, date.today(), compras)
+    return CompraProgramadaResposta.de(compra)
+
+
+@router.post("/compras-programadas/{compra_id}/pular")
+def pular(
+    compra_id: IdCompraProgramada, session: Sessao, usuario_id: UsuarioLogado
+) -> CompraProgramadaResposta:
+    compras = SqlAlchemyCompraProgramadaRepository(session)
+    return CompraProgramadaResposta.de(pular_entrega_programada(usuario_id, compra_id, compras))
+
+
+@router.post("/compras-programadas/{compra_id}/cancelar")
+def cancelar(
+    compra_id: IdCompraProgramada, session: Sessao, usuario_id: UsuarioLogado
+) -> CompraProgramadaResposta:
+    compras = SqlAlchemyCompraProgramadaRepository(session)
+    return CompraProgramadaResposta.de(cancelar_compra_programada(usuario_id, compra_id, compras))

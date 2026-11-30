@@ -255,3 +255,66 @@ def test_compras_programadas_do_usuario_sem_canceladas_e_pela_proxima_entrega(
             "proxima_entrega": (hoje + timedelta(days=60)).isoformat(),
         },
     ]
+
+
+def criar_compra_programada(client: TestClient, produto_id: int, headers: dict) -> dict:
+    client.post(
+        "/api/pedidos",
+        headers=headers,
+        json=corpo_pedido({"produto_id": produto_id, "quantidade": 1, "frequencia_dias": 30}),
+    )
+    return client.get("/api/compras-programadas", headers=headers).json()[0]
+
+
+def test_pausar_retomar_pular_e_cancelar_compra_programada(client: TestClient, racao: int):
+    compra = criar_compra_programada(client, racao, USUARIO)
+    url = f"/api/compras-programadas/{compra['id']}"
+    entrega = date.fromisoformat(compra["proxima_entrega"])
+
+    pausada = client.post(f"{url}/pausar", headers=USUARIO)
+    retomada = client.post(f"{url}/retomar", headers=USUARIO)
+    pulada = client.post(f"{url}/pular", headers=USUARIO)
+    cancelada = client.post(f"{url}/cancelar", headers=USUARIO)
+
+    assert [r.status_code for r in (pausada, retomada, pulada, cancelada)] == [200] * 4
+    assert pausada.json()["status"] == "pausada"
+    assert retomada.json()["status"] == "ativa"
+    assert retomada.json()["proxima_entrega"] == entrega.isoformat()
+    assert pulada.json()["proxima_entrega"] == (entrega + timedelta(days=30)).isoformat()
+    assert cancelada.json()["status"] == "cancelada"
+    assert client.get("/api/compras-programadas", headers=USUARIO).json() == []
+
+
+def test_transicao_invalida_responde_409(client: TestClient, racao: int):
+    compra = criar_compra_programada(client, racao, USUARIO)
+    url = f"/api/compras-programadas/{compra['id']}"
+
+    retomar_ativa = client.post(f"{url}/retomar", headers=USUARIO)
+    client.post(f"{url}/pausar", headers=USUARIO)
+    pular_pausada = client.post(f"{url}/pular", headers=USUARIO)
+
+    assert retomar_ativa.status_code == 409
+    assert retomar_ativa.json() == {"detail": "Só é possível retomar uma compra programada pausada"}
+    assert pular_pausada.status_code == 409
+
+
+def test_acao_em_compra_programada_de_outro_usuario_responde_404(client: TestClient, racao: int):
+    compra = criar_compra_programada(client, racao, USUARIO)
+
+    resposta = client.post(f"/api/compras-programadas/{compra['id']}/pausar", headers=OUTRO_USUARIO)
+
+    assert resposta.status_code == 404
+    assert resposta.json() == {"detail": "Compra programada não encontrada"}
+    assert client.get("/api/compras-programadas", headers=USUARIO).json()[0]["status"] == "ativa"
+
+
+@pytest.mark.parametrize("acao", ["pausar", "retomar", "pular", "cancelar"])
+def test_acoes_de_compra_programada_exigem_login(client: TestClient, acao: str):
+    assert client.post(f"/api/compras-programadas/1/{acao}").status_code == 401
+
+
+@pytest.mark.parametrize(("compra_id", "status"), [(999_999, 404), (99_999_999_999, 422)])
+def test_compra_programada_inexistente(client: TestClient, compra_id: int, status: int):
+    resposta = client.post(f"/api/compras-programadas/{compra_id}/pausar", headers=USUARIO)
+
+    assert resposta.status_code == status
