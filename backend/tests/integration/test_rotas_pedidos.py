@@ -1,5 +1,6 @@
 import re
 from collections.abc import Iterator
+from datetime import date, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
@@ -192,3 +193,65 @@ def test_avancar_status_de_pedido_de_outro_usuario_responde_404(client: TestClie
     resposta = client.post(f"/api/pedidos/{pedido['id']}/avancar-status", headers=OUTRO_USUARIO)
 
     assert resposta.status_code == 404
+
+
+def test_compras_programadas_exige_login(client: TestClient):
+    resposta = client.get("/api/compras-programadas")
+
+    assert resposta.status_code == 401
+
+
+def test_compras_programadas_sem_nenhuma_devolve_lista_vazia(client: TestClient):
+    resposta = client.get("/api/compras-programadas", headers=USUARIO)
+
+    assert resposta.status_code == 200
+    assert resposta.json() == []
+
+
+def test_compras_programadas_do_usuario_sem_canceladas_e_pela_proxima_entrega(
+    client: TestClient, session: Session, racao: int
+):
+    areia = id_do_produto(session, "Areia sanitária 4 kg")
+    ossinho = id_do_produto(session, "Ossinho de frango 200 g")
+    client.post(
+        "/api/pedidos",
+        headers=USUARIO,
+        json=corpo_pedido(
+            {"produto_id": racao, "quantidade": 2, "frequencia_dias": 60},
+            {"produto_id": areia, "quantidade": 1, "frequencia_dias": 30},
+            {"produto_id": ossinho, "quantidade": 1, "frequencia_dias": 45},
+        ),
+    )
+    client.post(
+        "/api/pedidos",
+        headers=OUTRO_USUARIO,
+        json=corpo_pedido({"produto_id": racao, "quantidade": 1, "frequencia_dias": 30}),
+    )
+    cancelada = session.scalars(
+        select(CompraProgramadaModel).where(CompraProgramadaModel.produto_id == ossinho)
+    ).one()
+    cancelada.status = "cancelada"
+    session.flush()
+
+    resposta = client.get("/api/compras-programadas", headers=USUARIO)
+
+    assert resposta.status_code == 200
+    hoje = date.today()
+    assert [{k: v for k, v in compra.items() if k != "id"} for compra in resposta.json()] == [
+        {
+            "produto_id": areia,
+            "nome_produto": "Areia sanitária 4 kg",
+            "quantidade": 1,
+            "frequencia_dias": 30,
+            "status": "ativa",
+            "proxima_entrega": (hoje + timedelta(days=30)).isoformat(),
+        },
+        {
+            "produto_id": racao,
+            "nome_produto": "Ração cães adultos 10 kg",
+            "quantidade": 2,
+            "frequencia_dias": 60,
+            "status": "ativa",
+            "proxima_entrega": (hoje + timedelta(days=60)).isoformat(),
+        },
+    ]

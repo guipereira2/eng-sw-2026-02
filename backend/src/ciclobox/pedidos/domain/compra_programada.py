@@ -1,3 +1,4 @@
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date, timedelta
 from enum import StrEnum
@@ -45,3 +46,11 @@ class CompraProgramada:
             frequencia_dias=item.frequencia_dias,
             proxima_entrega=hoje + timedelta(days=item.frequencia_dias),
         )
+
+
+def visiveis_para_o_cliente(compras: Iterable[CompraProgramada]) -> list[CompraProgramada]:
+    """HU16. Canceladas não aparecem, e a próxima entrega mais perto vem primeiro."""
+    return sorted(
+        (compra for compra in compras if compra.status is not StatusCompraProgramada.CANCELADA),
+        key=lambda compra: (compra.proxima_entrega, compra.id or 0),
+    )

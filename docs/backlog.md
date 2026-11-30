@@ -16,7 +16,7 @@ As regras de negócio vieram do protótipo em `frontend/index.html`, que foi só
 | Assinar o Clube | HU04, HU05, HU06 | `assinaturas` |
 | Gerenciar a assinatura | HU07, HU08, HU09, HU10, HU11 | `assinaturas` |
 | Carrinho e pedidos da loja (implementado, com provisórios) | HU12, HU13, HU14, HU15 | `pedidos` |
-| Compra programada | HU16, HU17, HU18 | `pedidos` |
+| Compra programada (HU16 implementada) | HU16, HU17, HU18 | `pedidos` |
 | Pagamentos | HU19 | `pagamentos` |
 
 As histórias marcadas com **(se der tempo)** podem ficar de fora se o prazo apertar.
@@ -680,7 +680,7 @@ Nenhum dos dois tem corpo na requisição. Cada um devolve o recurso atualizado:
 
 Fica no módulo `pedidos`. Todas as rotas precisam de login.
 
-### HU16: Listar minhas compras programadas
+### HU16: Listar minhas compras programadas (implementado)
 
 > Como cliente, quero ver minhas compras programadas e a próxima entrega de cada uma.
 
@@ -703,13 +703,14 @@ Fica no módulo `pedidos`. Todas as rotas precisam de login.
 
 **Regras:**
 - Canceladas não aparecem.
+- Ordem: a próxima entrega mais perto primeiro. Na mesma data, a mais antiga primeiro.
 
 **Tarefas:**
 - [x] Entidade `CompraProgramada` no `domain/` (`pedidos/domain/compra_programada.py`). Feito junto com a HU13.
 - [x] Tabela `compras_programadas` e migration. Feito junto com a HU13.
-- [ ] Repositório: falta `listar_do_usuario` (o `salvar` já existe em `pedidos/adapters/compra_programada_repository.py`).
-- [ ] Rota.
-- [ ] Teste: cancelada não aparece.
+- [x] Repositório: `listar_do_usuario` em `pedidos/adapters/compra_programada_repository.py`.
+- [x] Rota.
+- [x] Teste: cancelada não aparece.
 
 ### HU17: Pausar, retomar, pular e cancelar
 

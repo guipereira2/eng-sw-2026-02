@@ -1,12 +1,13 @@
 """Formato do JSON de entrada e saída das rotas de pedidos (ver docs/backlog.md)."""
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import Literal
 
 from pydantic import BaseModel, Field
 
 from ciclobox.pedidos.domain.carrinho import QUANTIDADE_MAXIMA
+from ciclobox.pedidos.domain.compra_programada import CompraProgramada
 from ciclobox.pedidos.domain.pedido import Pedido
 
 
@@ -80,4 +81,27 @@ class PedidoResposta(BaseModel):
             desconto_membro=pedido.totais.desconto_membro,
             frete=pedido.totais.frete,
             total=pedido.totais.total,
+        )
+
+
+class CompraProgramadaResposta(BaseModel):
+    id: int
+    produto_id: int
+    nome_produto: str
+    quantidade: int
+    frequencia_dias: int
+    status: str
+    proxima_entrega: date
+
+    @classmethod
+    def de(cls, compra: CompraProgramada) -> "CompraProgramadaResposta":
+        assert compra.id is not None  # noqa: S101 - já salva
+        return cls(
+            id=compra.id,
+            produto_id=compra.produto_id,
+            nome_produto=compra.nome_produto,
+            quantidade=compra.quantidade,
+            frequencia_dias=compra.frequencia_dias,
+            status=compra.status.value,
+            proxima_entrega=compra.proxima_entrega,
         )
