@@ -263,9 +263,9 @@ Depois do T03 pronto, cada um segue o mesmo caminho. O passo a passo está no fi
 - Cupom inexistente: `422` com "Cupom não encontrado".
 
 **Tarefas:**
-- [ ] Função de cálculo no `domain/`, sem banco. É a parte mais fácil de testar, então caprichar nos testes.
-- [ ] Rota.
-- [ ] Testes: cada plano, cada porte, gato sem porte, com e sem cupom, frete do anual.
+- [x] Função de cálculo no `domain/`, sem banco. É a parte mais fácil de testar, então caprichar nos testes.
+- [x] Rota.
+- [x] Testes: cada plano, cada porte, gato sem porte, com e sem cupom, frete do anual.
 
 ### HU06: Assinar o Clube
 
