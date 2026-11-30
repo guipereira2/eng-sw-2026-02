@@ -16,12 +16,14 @@ from ciclobox.pedidos.adapters.schemas import (
     FinalizarPedidoEntrada,
     PedidoResposta,
     TotaisResposta,
+    TrocarFrequenciaEntrada,
 )
 from ciclobox.pedidos.application.alterar_compra_programada import (
     cancelar_compra_programada,
     pausar_compra_programada,
     pular_entrega_programada,
     retomar_compra_programada,
+    trocar_frequencia_programada,
 )
 from ciclobox.pedidos.application.avancar_status_pedido import avancar_status_pedido
 from ciclobox.pedidos.application.calcular_totais import calcular_totais_do_carrinho
@@ -132,3 +134,17 @@ def cancelar(
 ) -> CompraProgramadaResposta:
     compras = SqlAlchemyCompraProgramadaRepository(session)
     return CompraProgramadaResposta.de(cancelar_compra_programada(usuario_id, compra_id, compras))
+
+
+@router.post("/compras-programadas/{compra_id}/trocar-frequencia")
+def trocar_frequencia(
+    compra_id: IdCompraProgramada,
+    corpo: TrocarFrequenciaEntrada,
+    session: Sessao,
+    usuario_id: UsuarioLogado,
+) -> CompraProgramadaResposta:
+    compras = SqlAlchemyCompraProgramadaRepository(session)
+    compra = trocar_frequencia_programada(
+        usuario_id, compra_id, corpo.frequencia_dias, date.today(), compras
+    )
+    return CompraProgramadaResposta.de(compra)

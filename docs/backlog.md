@@ -16,7 +16,7 @@ As regras de negócio vieram do protótipo em `frontend/index.html`, que foi só
 | Assinar o Clube | HU04, HU05, HU06 | `assinaturas` |
 | Gerenciar a assinatura | HU07, HU08, HU09, HU10, HU11 | `assinaturas` |
 | Carrinho e pedidos da loja (implementado, com provisórios) | HU12, HU13, HU14, HU15 | `pedidos` |
-| Compra programada (HU16 e HU17 implementadas) | HU16, HU17, HU18 | `pedidos` |
+| Compra programada (implementado) | HU16, HU17, HU18 | `pedidos` |
 | Pagamentos | HU19 | `pagamentos` |
 
 As histórias marcadas com **(se der tempo)** podem ficar de fora se o prazo apertar.
@@ -756,7 +756,7 @@ Nenhum tem corpo na requisição.
 - [x] Casos de uso e rotas.
 - [x] Testes de cada transição.
 
-### HU18: Trocar a frequência (se der tempo)
+### HU18: Trocar a frequência (implementado)
 
 > Como cliente, quero mudar de quanto em quanto tempo recebo um item.
 
@@ -781,11 +781,13 @@ Nenhum tem corpo na requisição.
 **Regras:**
 - Só 30, 45 ou 60 (senão, `422`).
 - A próxima entrega muda pela diferença: de 30 para 45 dias, soma 15; de 60 para 30, subtrai 30.
+- A próxima entrega nunca fica antes de amanhã: se a diferença levar para hoje ou para o passado, vira amanhã.
+- Pausada pode trocar e continua pausada. Cancelada: `409`. A mesma frequência não muda nada.
 
 **Tarefas:**
-- [ ] Método `trocar_frequencia()` na entidade.
-- [ ] Caso de uso e rota.
-- [ ] Testes: aumentar, diminuir, frequência inválida.
+- [x] Método `trocar_frequencia()` na entidade.
+- [x] Caso de uso e rota.
+- [x] Testes: aumentar, diminuir, frequência inválida.
 
 ## Fluxo: Pagamentos
 

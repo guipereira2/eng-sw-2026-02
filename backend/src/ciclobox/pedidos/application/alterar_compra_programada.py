@@ -49,3 +49,16 @@ def cancelar_compra_programada(
     compra = _buscar_do_usuario(usuario_id, compra_id, compras)
     compra.cancelar()
     return compras.salvar(compra)
+
+
+def trocar_frequencia_programada(
+    usuario_id: int,
+    compra_id: int,
+    nova_frequencia: int,
+    hoje: date,
+    compras: CompraProgramadaRepository,
+) -> CompraProgramada:
+    """HU18."""
+    compra = _buscar_do_usuario(usuario_id, compra_id, compras)
+    compra.trocar_frequencia(nova_frequencia, hoje)
+    return compras.salvar(compra)

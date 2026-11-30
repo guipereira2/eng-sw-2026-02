@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from enum import StrEnum
 
+from ciclobox.pedidos.domain.carrinho import FREQUENCIAS_PERMITIDAS
 from ciclobox.pedidos.domain.pedido import ItemPedido
 from ciclobox.shared.erros import DadoInvalidoError, RegraDeNegocioError
 
@@ -71,6 +72,21 @@ class CompraProgramada:
         if self.status is StatusCompraProgramada.CANCELADA:
             raise RegraDeNegocioError("A compra programada já foi cancelada")
         self.status = StatusCompraProgramada.CANCELADA
+
+    def trocar_frequencia(self, nova_frequencia: int, hoje: date) -> None:
+        """A próxima entrega muda pela diferença, mas nunca fica antes de amanhã.
+
+        Pausada continua pausada: só a frequência e a data mudam.
+        """
+        if nova_frequencia not in FREQUENCIAS_PERMITIDAS:
+            raise DadoInvalidoError("A frequência precisa ser de 30, 45 ou 60 dias")
+        if self.status is StatusCompraProgramada.CANCELADA:
+            raise RegraDeNegocioError(
+                "Não é possível trocar a frequência de uma compra programada cancelada"
+            )
+        diferenca = timedelta(days=nova_frequencia - self.frequencia_dias)
+        self.frequencia_dias = nova_frequencia
+        self.proxima_entrega = max(self.proxima_entrega + diferenca, hoje + timedelta(days=1))
 
 
 def visiveis_para_o_cliente(compras: Iterable[CompraProgramada]) -> list[CompraProgramada]:

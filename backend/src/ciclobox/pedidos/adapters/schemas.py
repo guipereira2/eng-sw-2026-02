@@ -31,6 +31,10 @@ class FinalizarPedidoEntrada(CarrinhoEntrada):
     forma_pagamento: Literal["pix", "cartao", "boleto"]
 
 
+class TrocarFrequenciaEntrada(BaseModel):
+    frequencia_dias: Literal[30, 45, 60]
+
+
 class TotaisResposta(BaseModel):
     subtotal: Decimal
     desconto_programada: Decimal

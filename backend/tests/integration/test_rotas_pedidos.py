@@ -318,3 +318,54 @@ def test_compra_programada_inexistente(client: TestClient, compra_id: int, statu
     resposta = client.post(f"/api/compras-programadas/{compra_id}/pausar", headers=USUARIO)
 
     assert resposta.status_code == status
+
+
+def test_trocar_frequencia_muda_a_proxima_entrega_pela_diferenca(client: TestClient, racao: int):
+    compra = criar_compra_programada(client, racao, USUARIO)
+    entrega = date.fromisoformat(compra["proxima_entrega"])
+
+    resposta = client.post(
+        f"/api/compras-programadas/{compra['id']}/trocar-frequencia",
+        headers=USUARIO,
+        json={"frequencia_dias": 45},
+    )
+
+    assert resposta.status_code == 200
+    assert resposta.json()["frequencia_dias"] == 45
+    assert resposta.json()["proxima_entrega"] == (entrega + timedelta(days=15)).isoformat()
+
+
+def test_trocar_frequencia_invalida_responde_422(client: TestClient, racao: int):
+    compra = criar_compra_programada(client, racao, USUARIO)
+
+    resposta = client.post(
+        f"/api/compras-programadas/{compra['id']}/trocar-frequencia",
+        headers=USUARIO,
+        json={"frequencia_dias": 15},
+    )
+
+    assert resposta.status_code == 422
+
+
+def test_trocar_frequencia_de_cancelada_responde_409(client: TestClient, racao: int):
+    compra = criar_compra_programada(client, racao, USUARIO)
+    url = f"/api/compras-programadas/{compra['id']}"
+    client.post(f"{url}/cancelar", headers=USUARIO)
+
+    resposta = client.post(
+        f"{url}/trocar-frequencia", headers=USUARIO, json={"frequencia_dias": 45}
+    )
+
+    assert resposta.status_code == 409
+
+
+def test_trocar_frequencia_de_outro_usuario_responde_404(client: TestClient, racao: int):
+    compra = criar_compra_programada(client, racao, USUARIO)
+
+    resposta = client.post(
+        f"/api/compras-programadas/{compra['id']}/trocar-frequencia",
+        headers=OUTRO_USUARIO,
+        json={"frequencia_dias": 45},
+    )
+
+    assert resposta.status_code == 404
