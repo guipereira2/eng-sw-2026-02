@@ -88,3 +88,23 @@ class Assinatura:
             raise RegraDeNegocioError("A caixa já foi entregue")
         posicao = SEQUENCIA_DE_ENTREGA.index(self.status_entrega)
         self.status_entrega = SEQUENCIA_DE_ENTREGA[posicao + 1]
+
+    def pausar(self) -> None:
+        """HU07."""
+        if self.status is not StatusAssinatura.ATIVA:
+            raise RegraDeNegocioError("Só é possível pausar uma assinatura ativa")
+        self.status = StatusAssinatura.PAUSADA
+
+    def retomar(self, hoje: date) -> None:
+        """HU07. Se a próxima entrega venceu durante a pausa, ela passa a ser daqui a um mês."""
+        if self.status is not StatusAssinatura.PAUSADA:
+            raise RegraDeNegocioError("Só é possível retomar uma assinatura pausada")
+        self.status = StatusAssinatura.ATIVA
+        if self.proxima_entrega is None or self.proxima_entrega < hoje:
+            self.proxima_entrega = somar_um_mes(hoje)
+
+    def pular_caixa(self) -> None:
+        """HU08. A próxima entrega avança um mês."""
+        if self.status is not StatusAssinatura.ATIVA or self.proxima_entrega is None:
+            raise RegraDeNegocioError("Só é possível pular a caixa de uma assinatura ativa")
+        self.proxima_entrega = somar_um_mes(self.proxima_entrega)

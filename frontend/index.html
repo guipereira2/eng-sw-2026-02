@@ -643,6 +643,8 @@ $("ckConfirm").onclick = () => {
 /* account */
 function fmtData(d){ return d.toLocaleDateString("pt-BR",{day:"2-digit",month:"long"}); }
 function renderAccount(){
+  // Logado, a assinatura vem da API. Deslogado, segue o protótipo local.
+  if(auth.usuario) return renderAssinaturaDaApi();
   const a = $("account"), s = state.sub;
   if(!s){
     a.innerHTML = `<div class="empty"><div class="em" aria-hidden="true">📦</div>
@@ -702,6 +704,80 @@ function renderAccount(){
     renderAccount(); toast("Assinatura cancelada");
   };
 }
+/* assinatura do usuário logado, vinda da API (HU07 e HU08) */
+// A tela de assinar (HU06) ainda é local: a assinatura que aparece aqui é a criada pela API.
+// TODO: trocar plano (HU09), cancelar (HU10) e histórico (HU11).
+const assinatura = { estado: "deslogado", dados: null };
+
+async function carregarAssinatura(){
+  if(!auth.usuario){ assinatura.estado = "deslogado"; assinatura.dados = null; renderAccount(); return; }
+  assinatura.estado = "carregando"; renderAccount();
+  try {
+    const r = await api("GET", "/api/assinaturas/minha");
+    assinatura.estado = r.ok ? "ok" : r.status === 404 ? "sem" : "erro";
+    assinatura.dados = r.ok ? r.dados : null;
+  } catch { assinatura.estado = "erro"; assinatura.dados = null; }
+  renderAccount();
+}
+
+function renderAssinaturaDaApi(){
+  const a = $("account");
+  const aviso = (titulo, texto, botao = "") => `<div class="empty"><div class="em" aria-hidden="true">📦</div>
+    <h3>${titulo}</h3><p>${texto}</p>${botao}</div>`;
+  if(assinatura.estado === "carregando"){ a.innerHTML = aviso("Carregando sua assinatura...", ""); return; }
+  if(assinatura.estado === "erro"){ a.innerHTML = aviso("Não foi possível carregar sua assinatura", "Tente recarregar a página."); return; }
+  if(assinatura.estado !== "ok"){
+    a.innerHTML = aviso("Nenhuma assinatura ainda", "Monte sua caixa e finalize o pedido para ver aqui o status da entrega e as opções da assinatura.",
+      `<a class="btn btn-primary" href="#montar">Montar minha caixa</a>`);
+    return;
+  }
+  const s = assinatura.dados;
+  const label = {ativa:"Ativa",pausada:"Pausada",cancelada:"Cancelada"}[s.status];
+  const petTxt = s.pet === "cao" ? `Cão, porte ${s.porte === "medio" ? "médio" : s.porte}` : "Gato";
+  const etapa = STAGES.indexOf(s.entrega_atual.status);
+  a.innerHTML = `
+    <div class="acc-head">
+      <h3 style="font-size:28px">Oi, ${esc(primeiroNome(auth.usuario.nome))}! <span class="status st-${s.status}">${label}</span></h3>
+    </div>
+    <div class="facts">
+      <div class="fact"><div class="k">Plano</div><div class="v">${PLANS[s.plano].nome}</div></div>
+      <div class="fact"><div class="k">Pet</div><div class="v">${petTxt}</div></div>
+      <div class="fact"><div class="k">Valor por caixa</div><div class="v">${brl(Number(s.valor_por_caixa))}</div></div>
+      <div class="fact"><div class="k">Próxima caixa</div><div class="v">${s.status === "ativa" ? fmtData(dataDaApi(s.proxima_entrega)) : "Pausada"}</div></div>
+    </div>
+    <div class="track">
+      <h3>Pedido atual</h3>
+      <ol class="tl">${STAGES.map((st,i)=>`<li class="${i<=etapa?"done":""}">${st}</li>`).join("")}</ol>
+    </div>
+    <div class="actions">
+      <button class="btn btn-ghost btn-sm" type="button" data-assinatura="avancar-entrega" ${etapa >= STAGES.length - 1 ? "disabled" : ""}>Avançar status do pedido</button>
+      <button class="btn btn-ghost btn-sm" type="button" data-assinatura="${s.status === "pausada" ? "retomar" : "pausar"}">${s.status === "pausada" ? "Retomar assinatura" : "Pausar assinatura"}</button>
+      <button class="btn btn-ghost btn-sm" type="button" data-assinatura="pular" ${s.status !== "ativa" ? "disabled" : ""}>Pular próxima caixa</button>
+    </div>`;
+}
+
+const MENSAGEM_DA_ASSINATURA = {
+  "avancar-entrega": s => `Pedido ${s.entrega_atual.status.toLowerCase()}`,
+  pausar: () => "Assinatura pausada",
+  retomar: s => `Assinatura retomada. Próxima caixa em ${fmtData(dataDaApi(s.proxima_entrega))}`,
+  pular: s => `Próxima caixa pulada. Ela chega em ${fmtData(dataDaApi(s.proxima_entrega))}`
+};
+
+$("account").addEventListener("click", async e => {
+  const botao = e.target.closest("[data-assinatura]"); if(!botao) return;
+  const acao = botao.dataset.assinatura;
+  botao.disabled = true;
+  try {
+    const r = await api("POST", `/api/assinaturas/minha/${acao}`);
+    if(r.ok){ assinatura.dados = r.dados; renderAccount(); toast(MENSAGEM_DA_ASSINATURA[acao](r.dados)); return; }
+    if(r.status === 401){ apagarToken(); auth.usuario = null; renderContaTopo(); toast("Sua sessão expirou. Entre de novo."); }
+    else toast(typeof r.dados?.detail === "string" ? r.dados.detail : "Não foi possível concluir a ação.");
+  } catch {
+    toast("Não foi possível falar com o servidor.");
+  }
+  await carregarAssinatura();
+});
+
 function esc(t){ return String(t).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 
 let tt;
@@ -955,10 +1031,11 @@ async function carregarUsuario(){
   } catch { auth.usuario = null; } // API fora do ar: tenta de novo na próxima vez que a página abrir
   renderContaTopo();
   carregarProgramadas();
+  carregarAssinatura();
 }
 
 function sair(){
-  apagarToken(); auth.usuario = null; renderContaTopo(); carregarProgramadas(); toast("Você saiu da sua conta");
+  apagarToken(); auth.usuario = null; renderContaTopo(); carregarProgramadas(); carregarAssinatura(); toast("Você saiu da sua conta");
 }
 
 const ERRO_POR_CAMPO = {
