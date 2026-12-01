@@ -216,7 +216,7 @@ Depois do T03 pronto, cada um segue o mesmo caminho. O passo a passo está no fi
 
 ## Fluxo: Assinar o Clube
 
-### HU04: Listar planos
+### HU04: Listar planos (implementado)
 
 > Como cliente, quero ver os planos do Clube para escolher o que cabe no meu bolso.
 
@@ -235,7 +235,7 @@ Depois do T03 pronto, cada um segue o mesmo caminho. O passo a passo está no fi
 - [X] Planos como constante no `domain/` (não precisa de tabela, são fixos).
 - [X] Rota.
 
-### HU05: Calcular o preço da assinatura
+### HU05: Calcular o preço da assinatura (implementado)
 
 > Como cliente, quero ver o valor final antes de assinar.
 
@@ -270,7 +270,7 @@ Depois do T03 pronto, cada um segue o mesmo caminho. O passo a passo está no fi
 - [x] Rota.
 - [x] Testes: cada plano, cada porte, gato sem porte, com e sem cupom, frete do anual.
 
-### HU06: Assinar o Clube
+### HU06: Assinar o Clube (implementado)
 
 > Como cliente, quero assinar o Clube para receber uma caixa surpresa todo mês.
 
@@ -631,7 +631,7 @@ Devolve a lista de pedidos do usuário, do mais novo para o mais antigo. Cada it
 - [x] Rota.
 - [x] Teste: um usuário não vê o pedido do outro.
 
-### HU15: Avançar o status do pedido (implementado só para a loja)
+### HU15: Avançar o status do pedido (implementado)
 
 > Como operador da demo, quero avançar o status de um pedido para simular a entrega.
 
@@ -677,7 +677,7 @@ Nenhum dos dois tem corpo na requisição. Cada um devolve o recurso atualizado:
 
 **Tarefas:**
 - [x] Pedidos da loja: sequência de status e `avancar_status()` em `pedidos/domain/pedido.py`, caso de uso, rota e testes (cada passo, `409` no final e `404` para pedido de outro usuário).
-- [x] Caixa do Clube: `POST /api/assinaturas/minha/avancar-entrega`, no módulo `assinaturas` (ver "Decisões provisórias").
+- [x] Caixa do Clube: `POST /api/assinaturas/minha/avancar-entrega`, no módulo `assinaturas`.
 
 ## Fluxo: Compra programada
 
