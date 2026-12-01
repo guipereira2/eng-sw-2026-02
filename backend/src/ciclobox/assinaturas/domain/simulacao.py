@@ -1,22 +1,10 @@
 from dataclasses import dataclass
 from decimal import Decimal
-from enum import StrEnum
 
+from ciclobox.assinaturas.domain.pet import PetDoClube, Porte
 from ciclobox.assinaturas.domain.plano import PLANOS, CodigoPlano
 from ciclobox.shared.dinheiro import arredondar
 from ciclobox.shared.erros import DadoInvalidoError
-
-
-class PetDoClube(StrEnum):
-    CAO = "cao"
-    GATO = "gato"
-
-
-class Porte(StrEnum):
-    PEQUENO = "pequeno"
-    MEDIO = "medio"
-    GRANDE = "grande"
-
 
 ADICIONAL_POR_PORTE: dict[Porte, Decimal] = {
     Porte.PEQUENO: Decimal("0.00"),
@@ -39,6 +27,26 @@ class Simulacao:
     total: Decimal
 
 
+def ler_cupom(cupom: str | None) -> str | None:
+    """Devolve o cupom em maiúsculas e sem espaços, ou `None` se veio vazio."""
+    codigo_cupom = (cupom or "").strip().upper()
+    if not codigo_cupom:
+        return None
+    if codigo_cupom != CUPOM_PRIMEIRA_CAIXA:
+        raise DadoInvalidoError("Cupom não encontrado")
+    return codigo_cupom
+
+
+def calcular_valor_por_caixa(
+    pet: PetDoClube, porte: Porte | None, codigo_plano: CodigoPlano
+) -> Decimal:
+    """Preço do plano + adicional de porte (só para cão)."""
+    if pet == PetDoClube.CAO and porte is None:
+        raise DadoInvalidoError("Informe o porte do cão")
+    adicional = ADICIONAL_POR_PORTE[porte] if pet == PetDoClube.CAO and porte else ZERO
+    return arredondar(PLANOS[codigo_plano].preco_caixa + adicional)
+
+
 def simular_assinatura(
     pet: PetDoClube, porte: Porte | None, codigo_plano: CodigoPlano, cupom: str | None
 ) -> Simulacao:
@@ -52,17 +60,10 @@ def simular_assinatura(
 
     Cada valor é arredondado logo depois da conta.
     """
-    if pet == PetDoClube.CAO and porte is None:
-        raise DadoInvalidoError("Informe o porte do cão")
-
-    codigo_cupom = (cupom or "").strip().upper()
-    if codigo_cupom and codigo_cupom != CUPOM_PRIMEIRA_CAIXA:
-        raise DadoInvalidoError("Cupom não encontrado")
+    valor_por_caixa = calcular_valor_por_caixa(pet, porte, codigo_plano)
+    codigo_cupom = ler_cupom(cupom)
 
     plano = PLANOS[codigo_plano]
-    adicional = ADICIONAL_POR_PORTE[porte] if pet == PetDoClube.CAO and porte else ZERO
-
-    valor_por_caixa = arredondar(plano.preco_caixa + adicional)
     subtotal = arredondar(valor_por_caixa * plano.caixas_por_cobranca)
     frete = ZERO if plano.frete_gratis else arredondar(FRETE_POR_CAIXA * plano.caixas_por_cobranca)
     desconto_cupom = arredondar(valor_por_caixa * DESCONTO_DO_CUPOM) if codigo_cupom else ZERO
