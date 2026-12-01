@@ -140,3 +140,19 @@ def test_cupom_inexistente_nao_salva_nem_cobra():
 
     assert assinaturas.salvas == []
     assert pagamentos.cobrancas == []
+
+
+def test_entrega_da_caixa_avanca_um_passo_por_vez_ate_entregue():
+    assinatura = Assinatura.criar(
+        42, PetDoClube.GATO, None, CodigoPlano.MENSAL, "37500000", None, HOJE
+    )
+    vistos = []
+
+    for _ in range(3):
+        assinatura.avancar_entrega()
+        vistos.append(assinatura.status_entrega)
+
+    assert vistos == [StatusEntrega.SEPARANDO, StatusEntrega.ENVIADO, StatusEntrega.ENTREGUE]
+
+    with pytest.raises(RegraDeNegocioError, match="A caixa já foi entregue"):
+        assinatura.avancar_entrega()

@@ -32,7 +32,7 @@ Escolhas feitas porque uma parte de outro fluxo ainda não existia. Cada uma diz
 | Compra programada | Ao finalizar o pedido, cada item com frequência já gera uma compra programada. A entidade `CompraProgramada`, a tabela `compras_programadas` e o repositório (só `salvar`) já existem. | Decisão do grupo de adiantar a criação junto com a HU13. | Quem pegar a HU16 a HU18 continua desses arquivos: falta listar, pausar, retomar, pular, cancelar e trocar frequência. |
 | Pagamento do pedido | O pedido nasce `Pago`, mas nenhum pagamento é registrado. | O módulo `pagamentos` (HU19) ainda não existe. | Quando a HU19 existir: chamar `registrar_pagamento` no fim de `pedidos/application/finalizar_pedido.py`. |
 | Pagamento da assinatura | `PagamentosProvisorio` (em `assinaturas/adapters/integracoes.py`) não grava nada: a cobrança da assinatura é só simulada. | O módulo `pagamentos` (HU19) ainda não existe. | Quando a HU19 existir: criar uma classe que chame `pagamentos.facade.registrar_pagamento` com `origem="assinatura"` e usar no lugar do `PagamentosProvisorio` em `assinaturas/adapters/rotas.py`. |
-| Caixa do Clube | `POST /api/assinaturas/minha/avancar-entrega` (parte da HU15) não foi feito. | Fica no módulo `assinaturas`, do fluxo da Thaís. | Junto com a HU06. A sequência de status pode copiar a do `pedidos/domain/pedido.py`. |
+
 
 ## Padrões para todos
 
@@ -677,7 +677,7 @@ Nenhum dos dois tem corpo na requisição. Cada um devolve o recurso atualizado:
 
 **Tarefas:**
 - [x] Pedidos da loja: sequência de status e `avancar_status()` em `pedidos/domain/pedido.py`, caso de uso, rota e testes (cada passo, `409` no final e `404` para pedido de outro usuário).
-- [ ] Caixa do Clube: `POST /api/assinaturas/minha/avancar-entrega`, no módulo `assinaturas` (ver "Decisões provisórias").
+- [x] Caixa do Clube: `POST /api/assinaturas/minha/avancar-entrega`, no módulo `assinaturas` (ver "Decisões provisórias").
 
 ## Fluxo: Compra programada
 
