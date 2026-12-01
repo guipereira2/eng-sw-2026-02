@@ -1,6 +1,16 @@
 from datetime import date, datetime
 
-from sqlalchemy import CheckConstraint, Date, DateTime, Index, Integer, String, func, text
+from sqlalchemy import (
+    CheckConstraint,
+    Date,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    func,
+    text,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from ciclobox.shared.database import Base
@@ -42,4 +52,22 @@ class AssinaturaModel(Base):
     cupom: Mapped[str | None] = mapped_column(String(20))
     proxima_entrega: Mapped[date | None] = mapped_column(Date)
     status_entrega: Mapped[str] = mapped_column(String(10))
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class HistoricoAssinaturaModel(Base):
+    """HU11. Uma linha por ação do assinante (HU06 a HU10)."""
+
+    __tablename__ = "historico_assinatura"
+    __table_args__ = (
+        CheckConstraint(
+            "acao IN ('assinou', 'pausou', 'retomou', 'pulou_caixa', 'trocou_plano', 'cancelou')",
+            name="ck_historico_assinatura_acao",
+        ),
+    )
+    __mapper_args__ = {"eager_defaults": True}
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    assinatura_id: Mapped[int] = mapped_column(ForeignKey("assinaturas.id"), index=True)
+    acao: Mapped[str] = mapped_column(String(15))
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

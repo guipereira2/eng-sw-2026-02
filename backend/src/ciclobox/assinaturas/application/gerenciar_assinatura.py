@@ -1,34 +1,84 @@
-"""Ações do assinante sobre a própria assinatura (HU07 e HU08).
+"""Ações do assinante sobre a própria assinatura (HU07 a HU11).
 
 Todas agem sobre a assinatura não cancelada do usuário. Sem ela, `buscar_minha_assinatura`
-responde 404.
+responde 404. Cada ação que muda a assinatura fica registrada no histórico (HU11).
 """
 
 from datetime import date
 
 from ciclobox.assinaturas.application.buscar_minha_assinatura import buscar_minha_assinatura
-from ciclobox.assinaturas.domain.assinatura import Assinatura
-from ciclobox.assinaturas.ports import AssinaturaRepository
+from ciclobox.assinaturas.domain.assinatura import AcaoHistorico, Assinatura, RegistroHistorico
+from ciclobox.assinaturas.domain.plano import CodigoPlano
+from ciclobox.assinaturas.ports import AssinaturaRepository, HistoricoAssinaturaRepository
 
 
-def pausar_assinatura(usuario_id: int, assinaturas: AssinaturaRepository) -> Assinatura:
+def _salvar_e_registrar(
+    assinatura: Assinatura,
+    acao: AcaoHistorico,
+    assinaturas: AssinaturaRepository,
+    historico: HistoricoAssinaturaRepository,
+) -> Assinatura:
+    salva = assinaturas.salvar(assinatura)
+    assert salva.id is not None  # noqa: S101 - o repositório sempre devolve com id
+    historico.registrar(salva.id, acao)
+    return salva
+
+
+def pausar_assinatura(
+    usuario_id: int, assinaturas: AssinaturaRepository, historico: HistoricoAssinaturaRepository
+) -> Assinatura:
     """HU07."""
     assinatura = buscar_minha_assinatura(usuario_id, assinaturas)
     assinatura.pausar()
-    return assinaturas.salvar(assinatura)
+    return _salvar_e_registrar(assinatura, AcaoHistorico.PAUSOU, assinaturas, historico)
 
 
 def retomar_assinatura(
-    usuario_id: int, hoje: date, assinaturas: AssinaturaRepository
+    usuario_id: int,
+    hoje: date,
+    assinaturas: AssinaturaRepository,
+    historico: HistoricoAssinaturaRepository,
 ) -> Assinatura:
     """HU07."""
     assinatura = buscar_minha_assinatura(usuario_id, assinaturas)
     assinatura.retomar(hoje)
-    return assinaturas.salvar(assinatura)
+    return _salvar_e_registrar(assinatura, AcaoHistorico.RETOMOU, assinaturas, historico)
 
 
-def pular_caixa(usuario_id: int, assinaturas: AssinaturaRepository) -> Assinatura:
+def pular_caixa(
+    usuario_id: int, assinaturas: AssinaturaRepository, historico: HistoricoAssinaturaRepository
+) -> Assinatura:
     """HU08."""
     assinatura = buscar_minha_assinatura(usuario_id, assinaturas)
     assinatura.pular_caixa()
-    return assinaturas.salvar(assinatura)
+    return _salvar_e_registrar(assinatura, AcaoHistorico.PULOU_CAIXA, assinaturas, historico)
+
+
+def trocar_plano(
+    usuario_id: int,
+    novo_plano: CodigoPlano,
+    assinaturas: AssinaturaRepository,
+    historico: HistoricoAssinaturaRepository,
+) -> Assinatura:
+    """HU09."""
+    assinatura = buscar_minha_assinatura(usuario_id, assinaturas)
+    assinatura.trocar_plano(novo_plano)
+    return _salvar_e_registrar(assinatura, AcaoHistorico.TROCOU_PLANO, assinaturas, historico)
+
+
+def cancelar_assinatura(
+    usuario_id: int, assinaturas: AssinaturaRepository, historico: HistoricoAssinaturaRepository
+) -> Assinatura:
+    """HU10. Depois disso, a assinatura não é mais "a minha": o cliente pode assinar de novo."""
+    assinatura = buscar_minha_assinatura(usuario_id, assinaturas)
+    assinatura.cancelar()
+    return _salvar_e_registrar(assinatura, AcaoHistorico.CANCELOU, assinaturas, historico)
+
+
+def listar_historico(
+    usuario_id: int, assinaturas: AssinaturaRepository, historico: HistoricoAssinaturaRepository
+) -> list[RegistroHistorico]:
+    """HU11. O histórico da assinatura não cancelada do usuário."""
+    assinatura = buscar_minha_assinatura(usuario_id, assinaturas)
+    assert assinatura.id is not None  # noqa: S101 - veio do banco
+    return historico.listar(assinatura.id)

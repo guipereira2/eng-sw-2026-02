@@ -108,3 +108,38 @@ class Assinatura:
         if self.status is not StatusAssinatura.ATIVA or self.proxima_entrega is None:
             raise RegraDeNegocioError("Só é possível pular a caixa de uma assinatura ativa")
         self.proxima_entrega = somar_um_mes(self.proxima_entrega)
+
+    def trocar_plano(self, novo_plano: CodigoPlano) -> None:
+        """HU09. Vale a partir da próxima cobrança: a data e a caixa atual não mudam.
+
+        Pausada também pode trocar e continua pausada.
+        """
+        if self.status is StatusAssinatura.CANCELADA:
+            raise RegraDeNegocioError("Não é possível trocar o plano de uma assinatura cancelada")
+        if novo_plano == self.plano:
+            raise RegraDeNegocioError("A assinatura já está nesse plano")
+        self.plano = novo_plano
+
+    def cancelar(self) -> None:
+        """HU10. Sem volta. A caixa já paga continua sendo entregue."""
+        if self.status is StatusAssinatura.CANCELADA:
+            raise RegraDeNegocioError("A assinatura já está cancelada")
+        self.status = StatusAssinatura.CANCELADA
+        self.proxima_entrega = None
+
+
+class AcaoHistorico(StrEnum):
+    """HU11. O que o assinante fez, na ordem das histórias HU06 a HU10."""
+
+    ASSINOU = "assinou"
+    PAUSOU = "pausou"
+    RETOMOU = "retomou"
+    PULOU_CAIXA = "pulou_caixa"
+    TROCOU_PLANO = "trocou_plano"
+    CANCELOU = "cancelou"
+
+
+@dataclass(frozen=True)
+class RegistroHistorico:
+    acao: AcaoHistorico
+    data: datetime

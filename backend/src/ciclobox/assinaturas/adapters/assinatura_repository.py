@@ -18,8 +18,9 @@ class SqlAlchemyAssinaturaRepository:
             model = _novo_model(assinatura)
             self._session.add(model)
         else:
-            # Depois de criada, a assinatura só muda de status e de data (HU07 a HU10).
+            # Depois de criada, a assinatura só muda de status, de data e de plano (HU07 a HU10).
             model = self._session.get_one(AssinaturaModel, assinatura.id)
+            model.plano = assinatura.plano.value
             model.status = assinatura.status.value
             model.status_entrega = assinatura.status_entrega.value
             model.proxima_entrega = assinatura.proxima_entrega

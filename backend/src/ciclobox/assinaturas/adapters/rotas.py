@@ -1,23 +1,32 @@
 from datetime import date
 
 from fastapi import APIRouter, status
+from sqlalchemy.orm import Session
 
 from ciclobox.assinaturas.adapters.assinatura_repository import SqlAlchemyAssinaturaRepository
+from ciclobox.assinaturas.adapters.historico_repository import (
+    SqlAlchemyHistoricoAssinaturaRepository,
+)
 from ciclobox.assinaturas.adapters.integracoes import PagamentosProvisorio
 from ciclobox.assinaturas.adapters.schemas import (
     AssinaturaEntrada,
     AssinaturaResposta,
+    HistoricoResposta,
     PlanoResposta,
     SimulacaoEntrada,
     SimulacaoResposta,
+    TrocarPlanoEntrada,
 )
 from ciclobox.assinaturas.application.assinar import assinar
 from ciclobox.assinaturas.application.avancar_entrega import avancar_entrega
 from ciclobox.assinaturas.application.buscar_minha_assinatura import buscar_minha_assinatura
 from ciclobox.assinaturas.application.gerenciar_assinatura import (
+    cancelar_assinatura,
+    listar_historico,
     pausar_assinatura,
     pular_caixa,
     retomar_assinatura,
+    trocar_plano,
 )
 from ciclobox.assinaturas.domain.plano import PLANOS
 from ciclobox.assinaturas.domain.simulacao import simular_assinatura
@@ -25,6 +34,12 @@ from ciclobox.contas.facade import UsuarioLogado
 from ciclobox.shared.database import Sessao
 
 router = APIRouter(prefix="/api", tags=["assinaturas"])
+
+
+def _repositorios(
+    session: Session,
+) -> tuple[SqlAlchemyAssinaturaRepository, SqlAlchemyHistoricoAssinaturaRepository]:
+    return SqlAlchemyAssinaturaRepository(session), SqlAlchemyHistoricoAssinaturaRepository(session)
 
 
 @router.get("/planos")
@@ -69,6 +84,7 @@ def criar_assinatura(
         hoje=date.today(),
         assinaturas=SqlAlchemyAssinaturaRepository(session),
         pagamentos=PagamentosProvisorio(),
+        historico=SqlAlchemyHistoricoAssinaturaRepository(session),
     )
     return AssinaturaResposta.de(assinatura)
 
@@ -87,19 +103,37 @@ def avancar_entrega_da_caixa(session: Sessao, usuario_id: UsuarioLogado) -> Assi
 
 @router.post("/assinaturas/minha/pausar")
 def pausar(session: Sessao, usuario_id: UsuarioLogado) -> AssinaturaResposta:
-    assinatura = pausar_assinatura(usuario_id, SqlAlchemyAssinaturaRepository(session))
+    assinatura = pausar_assinatura(usuario_id, *_repositorios(session))
     return AssinaturaResposta.de(assinatura)
 
 
 @router.post("/assinaturas/minha/retomar")
 def retomar(session: Sessao, usuario_id: UsuarioLogado) -> AssinaturaResposta:
-    assinatura = retomar_assinatura(
-        usuario_id, date.today(), SqlAlchemyAssinaturaRepository(session)
-    )
+    assinatura = retomar_assinatura(usuario_id, date.today(), *_repositorios(session))
     return AssinaturaResposta.de(assinatura)
 
 
 @router.post("/assinaturas/minha/pular")
 def pular(session: Sessao, usuario_id: UsuarioLogado) -> AssinaturaResposta:
-    assinatura = pular_caixa(usuario_id, SqlAlchemyAssinaturaRepository(session))
+    assinatura = pular_caixa(usuario_id, *_repositorios(session))
     return AssinaturaResposta.de(assinatura)
+
+
+@router.post("/assinaturas/minha/trocar-plano")
+def trocar_de_plano(
+    corpo: TrocarPlanoEntrada, session: Sessao, usuario_id: UsuarioLogado
+) -> AssinaturaResposta:
+    assinatura = trocar_plano(usuario_id, corpo.plano, *_repositorios(session))
+    return AssinaturaResposta.de(assinatura)
+
+
+@router.post("/assinaturas/minha/cancelar")
+def cancelar(session: Sessao, usuario_id: UsuarioLogado) -> AssinaturaResposta:
+    assinatura = cancelar_assinatura(usuario_id, *_repositorios(session))
+    return AssinaturaResposta.de(assinatura)
+
+
+@router.get("/assinaturas/minha/historico")
+def ver_historico(session: Sessao, usuario_id: UsuarioLogado) -> list[HistoricoResposta]:
+    registros = listar_historico(usuario_id, *_repositorios(session))
+    return [HistoricoResposta.de(registro) for registro in registros]
