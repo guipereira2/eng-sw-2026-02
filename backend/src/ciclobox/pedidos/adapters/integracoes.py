@@ -4,6 +4,7 @@ from collections.abc import Iterable
 
 from sqlalchemy.orm import Session
 
+from ciclobox.assinaturas import facade as assinaturas
 from ciclobox.catalogo import facade as catalogo
 from ciclobox.pedidos.domain.carrinho import ProdutoParaVenda
 
@@ -26,13 +27,11 @@ class CatalogoViaFachada:
         }
 
 
-class ClubeProvisorio:
-    """Implementa `ciclobox.pedidos.ports.ClubePort` enquanto `assinaturas` não tem `eh_membro`.
+class ClubeViaFachada:
+    """Implementa `ciclobox.pedidos.ports.ClubePort` chamando a fachada de assinaturas."""
 
-    PROVISÓRIO: ninguém é membro, então o desconto de 10% e o frete grátis de membro nunca
-    se aplicam pela API. Quando a HU06 publicar `assinaturas.facade.eh_membro`, trocar por
-    uma classe que chame a fachada, como o `CatalogoViaFachada`.
-    """
+    def __init__(self, session: Session) -> None:
+        self._session = session
 
     def eh_membro(self, usuario_id: int) -> bool:
-        return False
+        return assinaturas.eh_membro(self._session, usuario_id)

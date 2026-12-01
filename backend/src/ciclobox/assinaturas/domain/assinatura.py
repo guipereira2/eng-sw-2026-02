@@ -1,0 +1,79 @@
+import calendar
+from dataclasses import dataclass
+from datetime import date, datetime
+from decimal import Decimal
+from enum import StrEnum
+
+from ciclobox.assinaturas.domain.pet import PetDoClube, Porte
+from ciclobox.assinaturas.domain.plano import CodigoPlano
+from ciclobox.assinaturas.domain.simulacao import calcular_valor_por_caixa, ler_cupom
+
+
+class StatusAssinatura(StrEnum):
+    ATIVA = "ativa"
+    PAUSADA = "pausada"
+    CANCELADA = "cancelada"
+
+
+class StatusEntrega(StrEnum):
+    PAGO = "Pago"
+    SEPARANDO = "Separando"
+    ENVIADO = "Enviado"
+    ENTREGUE = "Entregue"
+
+
+class FormaPagamento(StrEnum):
+    PIX = "pix"
+    CARTAO = "cartao"
+
+
+def somar_um_mes(data: date) -> date:
+    """Mesmo dia no mês seguinte. Se o dia não existir (31/01 → fevereiro), usa o último dia."""
+    ano = data.year + data.month // 12
+    mes = data.month % 12 + 1
+    ultimo_dia_do_mes = calendar.monthrange(ano, mes)[1]
+    return date(ano, mes, min(data.day, ultimo_dia_do_mes))
+
+
+@dataclass
+class Assinatura:
+    usuario_id: int
+    pet: PetDoClube
+    porte: Porte | None
+    plano: CodigoPlano
+    cep: str
+    cupom: str | None
+    proxima_entrega: date | None
+    """Nulo quando a assinatura é cancelada."""
+    status: StatusAssinatura = StatusAssinatura.ATIVA
+    status_entrega: StatusEntrega = StatusEntrega.PAGO
+    id: int | None = None
+    criado_em: datetime | None = None
+    """Preenchido pelo banco ao salvar."""
+
+    @classmethod
+    def criar(
+        cls,
+        usuario_id: int,
+        pet: PetDoClube,
+        porte: Porte | None,
+        plano: CodigoPlano,
+        cep: str,
+        cupom: str | None,
+        hoje: date,
+    ) -> "Assinatura":
+        """HU06. Nasce ativa, com a caixa atual paga e a próxima entrega daqui a um mês."""
+        return cls(
+            usuario_id=usuario_id,
+            pet=pet,
+            # Gato não tem porte: mesmo que venha um, não guarda.
+            porte=porte if pet == PetDoClube.CAO else None,
+            plano=plano,
+            cep=cep,
+            cupom=ler_cupom(cupom),
+            proxima_entrega=somar_um_mes(hoje),
+        )
+
+    @property
+    def valor_por_caixa(self) -> Decimal:
+        return calcular_valor_por_caixa(self.pet, self.porte, self.plano)

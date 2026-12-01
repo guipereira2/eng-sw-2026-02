@@ -6,7 +6,7 @@ from ciclobox.contas.facade import UsuarioLogado, UsuarioLogadoOpcional
 from ciclobox.pedidos.adapters.compra_programada_repository import (
     SqlAlchemyCompraProgramadaRepository,
 )
-from ciclobox.pedidos.adapters.integracoes import CatalogoViaFachada, ClubeProvisorio
+from ciclobox.pedidos.adapters.integracoes import CatalogoViaFachada, ClubeViaFachada
 from ciclobox.pedidos.adapters.pedido_repository import SqlAlchemyPedidoRepository
 from ciclobox.pedidos.adapters.schemas import (
     CarrinhoEntrada,
@@ -38,7 +38,7 @@ def calcular_totais(
     corpo: CarrinhoEntrada, session: Sessao, usuario_id: UsuarioLogadoOpcional
 ) -> TotaisResposta:
     resumo = calcular_totais_do_carrinho(
-        _itens(corpo), usuario_id, CatalogoViaFachada(session), ClubeProvisorio()
+        _itens(corpo), usuario_id, CatalogoViaFachada(session), ClubeViaFachada(session)
     )
     totais = resumo.totais
     return TotaisResposta(
@@ -62,7 +62,7 @@ def criar_pedido(
         forma_pagamento=FormaPagamento(corpo.forma_pagamento),
         hoje=date.today(),
         catalogo=CatalogoViaFachada(session),
-        clube=ClubeProvisorio(),
+        clube=ClubeViaFachada(session),
         pedidos=SqlAlchemyPedidoRepository(session),
         compras_programadas=SqlAlchemyCompraProgramadaRepository(session),
     )

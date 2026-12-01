@@ -3,8 +3,9 @@ from decimal import Decimal
 import pytest
 from fastapi.testclient import TestClient
 
+from ciclobox.assinaturas.domain.pet import PetDoClube, Porte
 from ciclobox.assinaturas.domain.plano import CodigoPlano
-from ciclobox.assinaturas.domain.simulacao import PetDoClube, Porte, simular_assinatura
+from ciclobox.assinaturas.domain.simulacao import simular_assinatura
 from ciclobox.main import create_app
 from ciclobox.shared.erros import DadoInvalidoError
 

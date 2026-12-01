@@ -27,10 +27,11 @@ Escolhas feitas porque uma parte de outro fluxo ainda não existia. Cada uma diz
 
 | Onde | O que foi feito | Por quê | Quando resolver |
 |---|---|---|---|
-| Desconto e frete de membro na loja | `ClubeProvisorio` (em `pedidos/adapters/integracoes.py`) responde sempre "não é membro". Pela API, o desconto de 10% e o frete grátis de membro nunca aparecem. A regra em si está pronta e testada. | O `eh_membro` da fachada de `assinaturas` (HU06) ainda não existe. | Quando a HU06 publicar `assinaturas.facade.eh_membro`: criar uma classe que chame a fachada, como a `CatalogoViaFachada`, e usar no lugar do `ClubeProvisorio` em `pedidos/adapters/rotas.py`. |
+||
 | Fachada do `catalogo` | A função `buscar_produtos(session, ids)` foi criada pelo fluxo de pedidos, junto com `buscar_por_ids` no repositório. | O carrinho precisa de preço e nome, e a HU03 ainda não tinha sido feita. | Quem pegar a HU03 não precisa refazer: só seguir com listagem, filtros e rotas. |
 | Compra programada | Ao finalizar o pedido, cada item com frequência já gera uma compra programada. A entidade `CompraProgramada`, a tabela `compras_programadas` e o repositório (só `salvar`) já existem. | Decisão do grupo de adiantar a criação junto com a HU13. | Quem pegar a HU16 a HU18 continua desses arquivos: falta listar, pausar, retomar, pular, cancelar e trocar frequência. |
 | Pagamento do pedido | O pedido nasce `Pago`, mas nenhum pagamento é registrado. | O módulo `pagamentos` (HU19) ainda não existe. | Quando a HU19 existir: chamar `registrar_pagamento` no fim de `pedidos/application/finalizar_pedido.py`. |
+| Pagamento da assinatura | `PagamentosProvisorio` (em `assinaturas/adapters/integracoes.py`) não grava nada: a cobrança da assinatura é só simulada. | O módulo `pagamentos` (HU19) ainda não existe. | Quando a HU19 existir: criar uma classe que chame `pagamentos.facade.registrar_pagamento` com `origem="assinatura"` e usar no lugar do `PagamentosProvisorio` em `assinaturas/adapters/rotas.py`. |
 | Caixa do Clube | `POST /api/assinaturas/minha/avancar-entrega` (parte da HU15) não foi feito. | Fica no módulo `assinaturas`, do fluxo da Thaís. | Junto com a HU06. A sequência de status pode copiar a do `pedidos/domain/pedido.py`. |
 
 ## Padrões para todos
@@ -337,13 +338,13 @@ Erro de assinatura duplicada:
 - Se o cliente já tem uma assinatura não cancelada: `409`.
 
 **Tarefas:**
-- [ ] Entidade `Assinatura` no `domain/` com status, plano, pet, porte, próxima entrega e status da caixa atual.
-- [ ] Tabela `assinaturas` e migration.
-- [ ] Repositório com `salvar` e `buscar_ativa_do_usuario`.
-- [ ] Caso de uso `assinar`, que usa o cálculo da HU05 e registra o pagamento pela fachada de `pagamentos` (HU19; enquanto não existir, deixar um ponto para ligar depois).
-- [ ] `facade.py` com `eh_membro(usuario_id)`, que o fluxo da loja vai usar.
-- [ ] Rotas.
-- [ ] Testes: assinatura ok, CEP inválido, cartão inválido, assinatura duplicada.
+- [x] Entidade `Assinatura` no `domain/` com status, plano, pet, porte, próxima entrega e status da caixa atual.
+- [x] Tabela `assinaturas` e migration.
+- [x] Repositório com `salvar` e `buscar_ativa_do_usuario`.
+- [x] Caso de uso `assinar`, que usa o cálculo da HU05 e registra o pagamento pela fachada de `pagamentos` (HU19; enquanto não existir, deixar um ponto para ligar depois).
+- [x] `facade.py` com `eh_membro(usuario_id)`, que o fluxo da loja vai usar.
+- [x] Rotas.
+- [x] Testes: assinatura ok, CEP inválido, cartão inválido, assinatura duplicada.
 
 ## Fluxo: Gerenciar a assinatura
 
@@ -506,7 +507,7 @@ Nenhum dos dois tem corpo na requisição.
 
 O carrinho fica no front. A API só recebe os itens na hora de calcular e de fechar o pedido. Assim não precisa de tabela de carrinho.
 
-### HU12: Calcular os totais do carrinho (implementado, membro provisório)
+### HU12: Calcular os totais do carrinho (implementado)
 
 > Como cliente, quero ver descontos e frete antes de fechar o pedido.
 
@@ -542,7 +543,7 @@ O carrinho fica no front. A API só recebe os itens na hora de calcular e de fec
 
 **Tarefas:**
 - [x] Função de cálculo no `domain/`, sem banco.
-- [x] Caso de uso que busca os produtos no `catalogo` e o status de membro em `assinaturas`. O status de membro é provisório (ver "Decisões provisórias").
+- [x] Caso de uso que busca os produtos no `catalogo` e o status de membro em `assinaturas`.
 - [x] Rota.
 - [x] Testes: sem desconto, só programada, só membro, os dois juntos, frete grátis no limite de R$ 150.
 
