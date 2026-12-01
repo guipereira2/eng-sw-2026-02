@@ -7,6 +7,7 @@ from enum import StrEnum
 from ciclobox.assinaturas.domain.pet import PetDoClube, Porte
 from ciclobox.assinaturas.domain.plano import CodigoPlano
 from ciclobox.assinaturas.domain.simulacao import calcular_valor_por_caixa, ler_cupom
+from ciclobox.shared.erros import RegraDeNegocioError
 
 
 class StatusAssinatura(StrEnum):
@@ -20,6 +21,9 @@ class StatusEntrega(StrEnum):
     SEPARANDO = "Separando"
     ENVIADO = "Enviado"
     ENTREGUE = "Entregue"
+
+
+SEQUENCIA_DE_ENTREGA = list(StatusEntrega)
 
 
 class FormaPagamento(StrEnum):
@@ -77,3 +81,10 @@ class Assinatura:
     @property
     def valor_por_caixa(self) -> Decimal:
         return calcular_valor_por_caixa(self.pet, self.porte, self.plano)
+
+    def avancar_entrega(self) -> None:
+        """HU15. Pago → Separando → Enviado → Entregue, sem pular nem voltar."""
+        if self.status_entrega is StatusEntrega.ENTREGUE:
+            raise RegraDeNegocioError("A caixa já foi entregue")
+        posicao = SEQUENCIA_DE_ENTREGA.index(self.status_entrega)
+        self.status_entrega = SEQUENCIA_DE_ENTREGA[posicao + 1]

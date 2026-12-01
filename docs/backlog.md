@@ -13,7 +13,7 @@ As regras de negócio vieram do protótipo em `frontend/index.html`, que foi só
 | Antes de começar (implementado) | T01, T02, T03 | vários |
 | Login e cadastro (implementado) | HU01, HU02 | `contas` |
 | Catálogo (implementado) | HU03 | `catalogo` |
-| Assinar o Clube | HU04, HU05, HU06 | `assinaturas` |
+| Assinar o Clube (implementado, com provisórios)| HU04, HU05, HU06 | `assinaturas` |
 | Gerenciar a assinatura | HU07, HU08, HU09, HU10, HU11 | `assinaturas` |
 | Carrinho e pedidos da loja (implementado, com provisórios) | HU12, HU13, HU14, HU15 | `pedidos` |
 | Compra programada (HU16 implementada) | HU16, HU17, HU18 | `pedidos` |
@@ -32,7 +32,7 @@ Escolhas feitas porque uma parte de outro fluxo ainda não existia. Cada uma diz
 | Compra programada | Ao finalizar o pedido, cada item com frequência já gera uma compra programada. A entidade `CompraProgramada`, a tabela `compras_programadas` e o repositório (só `salvar`) já existem. | Decisão do grupo de adiantar a criação junto com a HU13. | Quem pegar a HU16 a HU18 continua desses arquivos: falta listar, pausar, retomar, pular, cancelar e trocar frequência. |
 | Pagamento do pedido | O pedido nasce `Pago`, mas nenhum pagamento é registrado. | O módulo `pagamentos` (HU19) ainda não existe. | Quando a HU19 existir: chamar `registrar_pagamento` no fim de `pedidos/application/finalizar_pedido.py`. |
 | Pagamento da assinatura | `PagamentosProvisorio` (em `assinaturas/adapters/integracoes.py`) não grava nada: a cobrança da assinatura é só simulada. | O módulo `pagamentos` (HU19) ainda não existe. | Quando a HU19 existir: criar uma classe que chame `pagamentos.facade.registrar_pagamento` com `origem="assinatura"` e usar no lugar do `PagamentosProvisorio` em `assinaturas/adapters/rotas.py`. |
-| Caixa do Clube | `POST /api/assinaturas/minha/avancar-entrega` (parte da HU15) não foi feito. | Fica no módulo `assinaturas`, do fluxo da Thaís. | Junto com a HU06. A sequência de status pode copiar a do `pedidos/domain/pedido.py`. |
+
 
 ## Padrões para todos
 
@@ -216,7 +216,7 @@ Depois do T03 pronto, cada um segue o mesmo caminho. O passo a passo está no fi
 
 ## Fluxo: Assinar o Clube
 
-### HU04: Listar planos
+### HU04: Listar planos (implementado)
 
 > Como cliente, quero ver os planos do Clube para escolher o que cabe no meu bolso.
 
@@ -235,7 +235,7 @@ Depois do T03 pronto, cada um segue o mesmo caminho. O passo a passo está no fi
 - [X] Planos como constante no `domain/` (não precisa de tabela, são fixos).
 - [X] Rota.
 
-### HU05: Calcular o preço da assinatura
+### HU05: Calcular o preço da assinatura (implementado)
 
 > Como cliente, quero ver o valor final antes de assinar.
 
@@ -270,7 +270,7 @@ Depois do T03 pronto, cada um segue o mesmo caminho. O passo a passo está no fi
 - [x] Rota.
 - [x] Testes: cada plano, cada porte, gato sem porte, com e sem cupom, frete do anual.
 
-### HU06: Assinar o Clube
+### HU06: Assinar o Clube (implementado)
 
 > Como cliente, quero assinar o Clube para receber uma caixa surpresa todo mês.
 
@@ -631,7 +631,7 @@ Devolve a lista de pedidos do usuário, do mais novo para o mais antigo. Cada it
 - [x] Rota.
 - [x] Teste: um usuário não vê o pedido do outro.
 
-### HU15: Avançar o status do pedido (implementado só para a loja)
+### HU15: Avançar o status do pedido (implementado)
 
 > Como operador da demo, quero avançar o status de um pedido para simular a entrega.
 
@@ -677,7 +677,7 @@ Nenhum dos dois tem corpo na requisição. Cada um devolve o recurso atualizado:
 
 **Tarefas:**
 - [x] Pedidos da loja: sequência de status e `avancar_status()` em `pedidos/domain/pedido.py`, caso de uso, rota e testes (cada passo, `409` no final e `404` para pedido de outro usuário).
-- [ ] Caixa do Clube: `POST /api/assinaturas/minha/avancar-entrega`, no módulo `assinaturas` (ver "Decisões provisórias").
+- [x] Caixa do Clube: `POST /api/assinaturas/minha/avancar-entrega`, no módulo `assinaturas`.
 
 ## Fluxo: Compra programada
 

@@ -12,6 +12,7 @@ from ciclobox.assinaturas.adapters.schemas import (
     SimulacaoResposta,
 )
 from ciclobox.assinaturas.application.assinar import assinar
+from ciclobox.assinaturas.application.avancar_entrega import avancar_entrega
 from ciclobox.assinaturas.application.buscar_minha_assinatura import buscar_minha_assinatura
 from ciclobox.assinaturas.domain.plano import PLANOS
 from ciclobox.assinaturas.domain.simulacao import simular_assinatura
@@ -70,4 +71,10 @@ def criar_assinatura(
 @router.get("/assinaturas/minha")
 def ver_minha_assinatura(session: Sessao, usuario_id: UsuarioLogado) -> AssinaturaResposta:
     assinatura = buscar_minha_assinatura(usuario_id, SqlAlchemyAssinaturaRepository(session))
+    return AssinaturaResposta.de(assinatura)
+
+
+@router.post("/assinaturas/minha/avancar-entrega")
+def avancar_entrega_da_caixa(session: Sessao, usuario_id: UsuarioLogado) -> AssinaturaResposta:
+    assinatura = avancar_entrega(usuario_id, SqlAlchemyAssinaturaRepository(session))
     return AssinaturaResposta.de(assinatura)

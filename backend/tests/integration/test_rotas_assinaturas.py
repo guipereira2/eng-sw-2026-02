@@ -134,3 +134,27 @@ def test_quem_assina_vira_membro_no_carrinho(client: TestClient, session: Sessio
 
     assert antes.json()["membro"] is False
     assert depois.json()["membro"] is True
+
+
+def test_avancar_entrega_da_caixa_ate_entregue(client: TestClient):
+    client.post("/api/assinaturas", json=CORPO, headers=USUARIO)
+    url = "/api/assinaturas/minha/avancar-entrega"
+
+    respostas = [client.post(url, headers=USUARIO) for _ in range(4)]
+
+    assert [r.status_code for r in respostas] == [200, 200, 200, 409]
+    assert [r.json()["entrega_atual"]["status"] for r in respostas[:3]] == [
+        "Separando",
+        "Enviado",
+        "Entregue",
+    ]
+    assert respostas[3].json() == {"detail": "A caixa já foi entregue"}
+    minha = client.get("/api/assinaturas/minha", headers=USUARIO)
+    assert minha.json()["entrega_atual"] == {"status": "Entregue"}
+
+
+def test_avancar_entrega_sem_assinatura_responde_404(client: TestClient):
+    resposta = client.post("/api/assinaturas/minha/avancar-entrega", headers=USUARIO)
+
+    assert resposta.status_code == 404
+    assert resposta.json() == {"detail": "Você não tem uma assinatura"}
