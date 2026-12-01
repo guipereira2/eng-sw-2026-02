@@ -13,7 +13,7 @@ As regras de negócio vieram do protótipo em `frontend/index.html`, que foi só
 | Antes de começar (implementado) | T01, T02, T03 | vários |
 | Login e cadastro (implementado) | HU01, HU02 | `contas` |
 | Catálogo (implementado) | HU03 | `catalogo` |
-| Assinar o Clube | HU04, HU05, HU06 | `assinaturas` |
+| Assinar o Clube (implementado, com provisórios)| HU04, HU05, HU06 | `assinaturas` |
 | Gerenciar a assinatura | HU07, HU08, HU09, HU10, HU11 | `assinaturas` |
 | Carrinho e pedidos da loja (implementado, com provisórios) | HU12, HU13, HU14, HU15 | `pedidos` |
 | Compra programada (HU16 implementada) | HU16, HU17, HU18 | `pedidos` |
