@@ -18,8 +18,9 @@ class SqlAlchemyAssinaturaRepository:
             model = _novo_model(assinatura)
             self._session.add(model)
         else:
-            # Depois de criada, a assinatura só muda de status e de data (HU07 a HU10).
+            # Depois de criada, a assinatura só muda de status, de data e de plano (HU07 a HU10).
             model = self._session.get_one(AssinaturaModel, assinatura.id)
+            model.plano = assinatura.plano.value
             model.status = assinatura.status.value
             model.status_entrega = assinatura.status_entrega.value
             model.proxima_entrega = assinatura.proxima_entrega
@@ -30,6 +31,16 @@ class SqlAlchemyAssinaturaRepository:
         consulta = select(AssinaturaModel).where(
             AssinaturaModel.usuario_id == usuario_id,
             AssinaturaModel.status != StatusAssinatura.CANCELADA.value,
+        )
+        model = self._session.scalars(consulta).one_or_none()
+        return _para_entidade(model) if model else None
+
+    def buscar_ultima_do_usuario(self, usuario_id: int) -> Assinatura | None:
+        consulta = (
+            select(AssinaturaModel)
+            .where(AssinaturaModel.usuario_id == usuario_id)
+            .order_by(AssinaturaModel.id.desc())
+            .limit(1)
         )
         model = self._session.scalars(consulta).one_or_none()
         return _para_entidade(model) if model else None

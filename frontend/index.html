@@ -704,21 +704,29 @@ function renderAccount(){
     renderAccount(); toast("Assinatura cancelada");
   };
 }
-/* assinatura do usuário logado, vinda da API (HU07 e HU08) */
+/* assinatura do usuário logado, vinda da API (HU07 a HU11) */
 // A tela de assinar (HU06) ainda é local: a assinatura que aparece aqui é a criada pela API.
-// TODO: trocar plano (HU09), cancelar (HU10) e histórico (HU11).
-const assinatura = { estado: "deslogado", dados: null };
+const assinatura = { estado: "deslogado", dados: null, historico: [] };
 
-async function carregarAssinatura(){
-  if(!auth.usuario){ assinatura.estado = "deslogado"; assinatura.dados = null; renderAccount(); return; }
-  assinatura.estado = "carregando"; renderAccount();
+async function carregarAssinatura(silencioso = false){
+  if(!auth.usuario){ Object.assign(assinatura, { estado: "deslogado", dados: null, historico: [] }); renderAccount(); return; }
+  if(!silencioso){ assinatura.estado = "carregando"; renderAccount(); }
   try {
     const r = await api("GET", "/api/assinaturas/minha");
     assinatura.estado = r.ok ? "ok" : r.status === 404 ? "sem" : "erro";
     assinatura.dados = r.ok ? r.dados : null;
-  } catch { assinatura.estado = "erro"; assinatura.dados = null; }
+    // Sem assinatura ativa, o histórico ainda pode existir: é o da última, cancelada (HU11).
+    const h = r.ok || r.status === 404 ? await api("GET", "/api/assinaturas/minha/historico") : null;
+    assinatura.historico = h && h.ok ? h.dados : [];
+  } catch { Object.assign(assinatura, { estado: "erro", dados: null, historico: [] }); }
   renderAccount();
 }
+
+const TEXTO_DO_HISTORICO = {
+  assinou: "Assinatura criada", pausou: "Assinatura pausada", retomou: "Assinatura retomada",
+  pulou_caixa: "Caixa pulada", trocou_plano: "Plano trocado", cancelou: "Assinatura cancelada"
+};
+const dataEHora = iso => new Date(iso).toLocaleString("pt-BR", {day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit"});
 
 function renderAssinaturaDaApi(){
   const a = $("account");
@@ -728,7 +736,8 @@ function renderAssinaturaDaApi(){
   if(assinatura.estado === "erro"){ a.innerHTML = aviso("Não foi possível carregar sua assinatura", "Tente recarregar a página."); return; }
   if(assinatura.estado !== "ok"){
     a.innerHTML = aviso("Nenhuma assinatura ainda", "Monte sua caixa e finalize o pedido para ver aqui o status da entrega e as opções da assinatura.",
-      `<a class="btn btn-primary" href="#montar">Montar minha caixa</a>`);
+      `<a class="btn btn-primary" href="#montar">Montar minha caixa</a>`) +
+      (assinatura.historico.length ? `<h3 style="margin-top:24px">Histórico da última assinatura</h3>${logDoHistorico()}` : "");
     return;
   }
   const s = assinatura.dados;
@@ -753,29 +762,47 @@ function renderAssinaturaDaApi(){
       <button class="btn btn-ghost btn-sm" type="button" data-assinatura="avancar-entrega" ${etapa >= STAGES.length - 1 ? "disabled" : ""}>Avançar status do pedido</button>
       <button class="btn btn-ghost btn-sm" type="button" data-assinatura="${s.status === "pausada" ? "retomar" : "pausar"}">${s.status === "pausada" ? "Retomar assinatura" : "Pausar assinatura"}</button>
       <button class="btn btn-ghost btn-sm" type="button" data-assinatura="pular" ${s.status !== "ativa" ? "disabled" : ""}>Pular próxima caixa</button>
-    </div>`;
+      <select id="aPlanoApi" aria-label="Trocar plano">${Object.entries(PLANS).map(([k,p])=>`<option value="${k}" ${k===s.plano?"selected":""}>Plano ${p.nome.toLowerCase()}</option>`).join("")}</select>
+      <button class="btn btn-danger btn-sm" type="button" data-assinatura="cancelar">Cancelar assinatura</button>
+    </div>
+    ${logDoHistorico()}`;
 }
+
+const logDoHistorico = () => `<div class="log" aria-label="Histórico">${assinatura.historico.slice().reverse()
+  .map(h => `<div>• ${TEXTO_DO_HISTORICO[h.acao] || esc(h.acao)} em ${dataEHora(h.data)}</div>`).join("")}</div>`;
 
 const MENSAGEM_DA_ASSINATURA = {
   "avancar-entrega": s => `Pedido ${s.entrega_atual.status.toLowerCase()}`,
   pausar: () => "Assinatura pausada",
   retomar: s => `Assinatura retomada. Próxima caixa em ${fmtData(dataDaApi(s.proxima_entrega))}`,
-  pular: s => `Próxima caixa pulada. Ela chega em ${fmtData(dataDaApi(s.proxima_entrega))}`
+  pular: s => `Próxima caixa pulada. Ela chega em ${fmtData(dataDaApi(s.proxima_entrega))}`,
+  "trocar-plano": s => `Plano trocado para ${PLANS[s.plano].nome.toLowerCase()}. Vale a partir da próxima cobrança`,
+  cancelar: () => "Assinatura cancelada. A caixa já paga ainda será entregue"
 };
 
-$("account").addEventListener("click", async e => {
-  const botao = e.target.closest("[data-assinatura]"); if(!botao) return;
-  const acao = botao.dataset.assinatura;
-  botao.disabled = true;
+async function acaoDaAssinatura(acao, controle, corpo){
+  controle.disabled = true;
   try {
-    const r = await api("POST", `/api/assinaturas/minha/${acao}`);
-    if(r.ok){ assinatura.dados = r.dados; renderAccount(); toast(MENSAGEM_DA_ASSINATURA[acao](r.dados)); return; }
-    if(r.status === 401){ apagarToken(); auth.usuario = null; renderContaTopo(); toast("Sua sessão expirou. Entre de novo."); }
+    const r = await api("POST", `/api/assinaturas/minha/${acao}`, corpo);
+    if(r.ok) toast(MENSAGEM_DA_ASSINATURA[acao](r.dados));
+    else if(r.status === 401){ apagarToken(); auth.usuario = null; renderContaTopo(); toast("Sua sessão expirou. Entre de novo."); }
     else toast(typeof r.dados?.detail === "string" ? r.dados.detail : "Não foi possível concluir a ação.");
   } catch {
     toast("Não foi possível falar com o servidor.");
   }
-  await carregarAssinatura();
+  // Recarrega para trazer o histórico novo (e, depois de cancelar, o "Nenhuma assinatura" com o histórico).
+  await carregarAssinatura(true);
+}
+
+$("account").addEventListener("click", e => {
+  if(!auth.usuario) return;
+  const botao = e.target.closest("[data-assinatura]"); if(!botao) return;
+  if(botao.dataset.assinatura === "cancelar" && !confirm("Cancelar a assinatura? A caixa já paga ainda será entregue.")) return;
+  acaoDaAssinatura(botao.dataset.assinatura, botao);
+});
+$("account").addEventListener("change", e => {
+  if(e.target.id !== "aPlanoApi") return;
+  acaoDaAssinatura("trocar-plano", e.target, { plano: e.target.value });
 });
 
 function esc(t){ return String(t).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }

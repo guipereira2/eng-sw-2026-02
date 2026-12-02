@@ -1,3 +1,4 @@
+import re
 from collections.abc import Iterator
 from datetime import date
 
@@ -30,6 +31,7 @@ CORPO = {
     "pagamento": {"forma": "pix"},
 }
 DAQUI_A_UM_MES = somar_um_mes(date.today())
+ACOES_SEM_CORPO = ["pausar", "retomar", "pular", "cancelar"]
 
 
 @pytest.fixture
@@ -130,7 +132,7 @@ def test_pular_assinatura_pausada_responde_409(client: TestClient, assinatura_id
 # As duas histórias
 
 
-@pytest.mark.parametrize("nome", ["pausar", "retomar", "pular"])
+@pytest.mark.parametrize("nome", ACOES_SEM_CORPO)
 def test_sem_assinatura_responde_404(client: TestClient, nome: str):
     resposta = acao(client, nome)
 
@@ -138,7 +140,7 @@ def test_sem_assinatura_responde_404(client: TestClient, nome: str):
     assert resposta.json() == {"detail": "Você não tem uma assinatura"}
 
 
-@pytest.mark.parametrize("nome", ["pausar", "retomar", "pular"])
+@pytest.mark.parametrize("nome", ACOES_SEM_CORPO)
 def test_assinatura_cancelada_responde_404(
     client: TestClient, session: Session, assinatura_id: int, nome: str
 ):
@@ -151,7 +153,7 @@ def test_assinatura_cancelada_responde_404(
     assert resposta.status_code == 404
 
 
-@pytest.mark.parametrize("nome", ["pausar", "retomar", "pular"])
+@pytest.mark.parametrize("nome", ACOES_SEM_CORPO)
 def test_so_age_na_assinatura_do_usuario_logado(
     client: TestClient, session: Session, assinatura_id: int, nome: str
 ):
@@ -164,6 +166,144 @@ def test_so_age_na_assinatura_do_usuario_logado(
     assert (salva.status, salva.proxima_entrega) == ("ativa", DAQUI_A_UM_MES)
 
 
-@pytest.mark.parametrize("nome", ["pausar", "retomar", "pular"])
+@pytest.mark.parametrize("nome", ACOES_SEM_CORPO)
 def test_exige_login(client: TestClient, nome: str):
     assert client.post(f"/api/assinaturas/minha/{nome}").status_code == 401
+
+
+# HU09: trocar de plano
+
+
+def test_trocar_plano_muda_o_plano_e_o_valor_por_caixa(client: TestClient, assinatura_id: int):
+    resposta = client.post(
+        "/api/assinaturas/minha/trocar-plano", json={"plano": "anual"}, headers=USUARIO
+    )
+
+    assert resposta.status_code == 200
+    assert resposta.json() == {
+        "id": assinatura_id,
+        "status": "ativa",
+        "pet": "cao",
+        "porte": "medio",
+        "plano": "anual",
+        "valor_por_caixa": "74.90",
+        "proxima_entrega": DAQUI_A_UM_MES.isoformat(),
+        "entrega_atual": {"status": "Pago"},
+    }
+    assert client.get("/api/assinaturas/minha", headers=USUARIO).json()["plano"] == "anual"
+
+
+def test_trocar_para_o_mesmo_plano_responde_409(client: TestClient, assinatura_id: int):
+    resposta = client.post(
+        "/api/assinaturas/minha/trocar-plano", json={"plano": "trimestral"}, headers=USUARIO
+    )
+
+    assert resposta.status_code == 409
+    assert resposta.json() == {"detail": "A assinatura já está nesse plano"}
+
+
+def test_trocar_para_plano_inexistente_responde_422(client: TestClient, assinatura_id: int):
+    resposta = client.post(
+        "/api/assinaturas/minha/trocar-plano", json={"plano": "semanal"}, headers=USUARIO
+    )
+
+    assert resposta.status_code == 422
+
+
+# HU10: cancelar
+
+
+def test_cancelar_devolve_a_assinatura_cancelada_sem_proxima_entrega(
+    client: TestClient, assinatura_id: int
+):
+    client.post("/api/assinaturas/minha/avancar-entrega", headers=USUARIO)
+
+    resposta = acao(client, "cancelar")
+
+    assert resposta.status_code == 200
+    assert resposta.json()["status"] == "cancelada"
+    assert resposta.json()["proxima_entrega"] is None
+    assert resposta.json()["entrega_atual"] == {"status": "Separando"}
+    assert client.get("/api/assinaturas/minha", headers=USUARIO).status_code == 404
+
+
+def test_cancelar_assinatura_pausada(client: TestClient, assinatura_id: int):
+    acao(client, "pausar")
+
+    resposta = acao(client, "cancelar")
+
+    assert resposta.status_code == 200
+    assert resposta.json()["status"] == "cancelada"
+
+
+def test_cancelar_de_novo_responde_404(client: TestClient, assinatura_id: int):
+    """Depois de cancelada, não há mais "a minha assinatura" (o 409 fica para a entidade)."""
+    acao(client, "cancelar")
+
+    assert acao(client, "cancelar").status_code == 404
+
+
+def test_assinar_de_novo_depois_de_cancelar(client: TestClient, assinatura_id: int):
+    acao(client, "cancelar")
+
+    nova = client.post("/api/assinaturas", json=CORPO, headers=USUARIO)
+
+    assert nova.status_code == 201
+    assert nova.json()["id"] != assinatura_id
+    assert nova.json()["status"] == "ativa"
+
+
+# HU11: histórico
+
+
+def test_historico_lista_as_acoes_na_ordem(client: TestClient, assinatura_id: int):
+    acao(client, "pausar")
+    acao(client, "retomar")
+    acao(client, "pular")
+    client.post("/api/assinaturas/minha/trocar-plano", json={"plano": "anual"}, headers=USUARIO)
+
+    resposta = client.get("/api/assinaturas/minha/historico", headers=USUARIO)
+
+    assert resposta.status_code == 200
+    assert [registro["acao"] for registro in resposta.json()] == [
+        "assinou",
+        "pausou",
+        "retomou",
+        "pulou_caixa",
+        "trocou_plano",
+    ]
+    assert re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", resposta.json()[0]["data"])
+
+
+def test_acao_recusada_nao_entra_no_historico(client: TestClient, assinatura_id: int):
+    acao(client, "retomar")
+
+    resposta = client.get("/api/assinaturas/minha/historico", headers=USUARIO)
+
+    assert [registro["acao"] for registro in resposta.json()] == ["assinou"]
+
+
+def test_historico_continua_visivel_depois_de_cancelar(client: TestClient, assinatura_id: int):
+    acao(client, "pausar")
+    acao(client, "cancelar")
+
+    resposta = client.get("/api/assinaturas/minha/historico", headers=USUARIO)
+
+    assert resposta.status_code == 200
+    assert [registro["acao"] for registro in resposta.json()] == ["assinou", "pausou", "cancelou"]
+
+
+def test_assinatura_nova_comeca_com_historico_novo(client: TestClient, assinatura_id: int):
+    acao(client, "pausar")
+    acao(client, "cancelar")
+    client.post("/api/assinaturas", json=CORPO, headers=USUARIO)
+
+    resposta = client.get("/api/assinaturas/minha/historico", headers=USUARIO)
+
+    assert [registro["acao"] for registro in resposta.json()] == ["assinou"]
+
+
+def test_historico_sem_assinatura_responde_404(client: TestClient):
+    resposta = client.get("/api/assinaturas/minha/historico", headers=USUARIO)
+
+    assert resposta.status_code == 404

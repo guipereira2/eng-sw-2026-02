@@ -14,7 +14,7 @@ As regras de negócio vieram do protótipo em `frontend/index.html`, que foi só
 | Login e cadastro (implementado) | HU01, HU02 | `contas` |
 | Catálogo (implementado) | HU03 | `catalogo` |
 | Assinar o Clube (implementado, com provisórios)| HU04, HU05, HU06 | `assinaturas` |
-| Gerenciar a assinatura (HU07 e HU08 implementadas) | HU07, HU08, HU09, HU10, HU11 | `assinaturas` |
+| Gerenciar a assinatura (implementado) | HU07, HU08, HU09, HU10, HU11 | `assinaturas` |
 | Carrinho e pedidos da loja (implementado, com provisórios) | HU12, HU13, HU14, HU15 | `pedidos` |
 | Compra programada (implementado) | HU16, HU17, HU18 | `pedidos` |
 | Pagamentos | HU19 | `pagamentos` |
@@ -416,7 +416,7 @@ Nenhum dos dois tem corpo na requisição.
 - [x] Caso de uso e rota.
 - [x] Testes: pular ativa, pular pausada, pular cancelada (na rota, a cancelada dá `404`, porque não é mais "a minha assinatura").
 
-### HU09: Trocar de plano
+### HU09: Trocar de plano (implementado)
 
 > Como assinante, quero trocar de plano sem cancelar a assinatura.
 
@@ -443,16 +443,17 @@ Nenhum dos dois tem corpo na requisição.
 ```
 
 **Regras:**
-- Não pode trocar se estiver `cancelada` (`409`).
-- Trocar para o mesmo plano: `409`.
+- Não pode trocar se estiver `cancelada` (`409`, só alcançável na entidade: pela rota, a cancelada dá `404`).
+- Trocar para o mesmo plano: `409`. Plano que não existe: `422`.
 - O novo plano vale a partir da próxima cobrança. `valor_por_caixa` passa a ser o do novo plano.
+- Pausada pode trocar e continua pausada. A próxima entrega não muda.
 
 **Tarefas:**
-- [ ] Método `trocar_plano()` na entidade.
-- [ ] Caso de uso e rota.
-- [ ] Testes.
+- [x] Método `trocar_plano()` na entidade.
+- [x] Caso de uso e rota.
+- [x] Testes.
 
-### HU10: Cancelar
+### HU10: Cancelar (implementado)
 
 > Como assinante, quero cancelar o Clube.
 
@@ -476,16 +477,16 @@ Nenhum dos dois tem corpo na requisição.
 ```
 
 **Regras:**
-- `ativa` ou `pausada` → `cancelada`. Cancelar o que já está cancelado: `409`.
+- `ativa` ou `pausada` → `cancelada`. Cancelar o que já está cancelado: `409` na entidade. Pela rota, dá `404`, porque a cancelada não é mais "a minha assinatura".
 - Não tem volta. Para voltar, o cliente assina de novo (HU06).
 - A caixa já paga continua sendo entregue (o status da caixa atual não muda).
 
 **Tarefas:**
-- [ ] Método `cancelar()` na entidade.
-- [ ] Caso de uso e rota.
-- [ ] Testes: cancelar ativa, cancelar pausada, cancelar de novo, assinar de novo depois de cancelar.
+- [x] Método `cancelar()` na entidade.
+- [x] Caso de uso e rota.
+- [x] Testes: cancelar ativa, cancelar pausada, cancelar de novo, assinar de novo depois de cancelar.
 
-### HU11: Histórico da assinatura (se der tempo)
+### HU11: Histórico da assinatura (implementado)
 
 > Como assinante, quero ver o histórico do que fiz na assinatura.
 
@@ -499,10 +500,15 @@ Nenhum dos dois tem corpo na requisição.
 ]
 ```
 
+**Regras:**
+- Do mais antigo para o mais novo. É o histórico da assinatura mais recente do cliente, mesmo cancelada, para o `cancelou` aparecer. Sem nenhuma assinatura, `404`. Quem assina de novo começa um histórico novo.
+- Ações: `assinou`, `pausou`, `retomou`, `pulou_caixa`, `trocou_plano` e `cancelou`. Ação recusada (`409`) não entra.
+- Avançar a entrega da caixa (HU15) não entra: é uma rota da demo, não uma ação do assinante.
+
 **Tarefas:**
-- [ ] Tabela `historico_assinatura` e migration.
-- [ ] Gravar um registro em cada caso de uso das HU06 a HU10.
-- [ ] Rota e teste.
+- [x] Tabela `historico_assinatura` e migration.
+- [x] Gravar um registro em cada caso de uso das HU06 a HU10.
+- [x] Rota e teste.
 
 ## Fluxo: Carrinho e pedidos da loja
 

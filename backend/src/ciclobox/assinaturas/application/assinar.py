@@ -1,10 +1,14 @@
 from datetime import date
 
-from ciclobox.assinaturas.domain.assinatura import Assinatura, FormaPagamento
+from ciclobox.assinaturas.domain.assinatura import AcaoHistorico, Assinatura, FormaPagamento
 from ciclobox.assinaturas.domain.pet import PetDoClube, Porte
 from ciclobox.assinaturas.domain.plano import CodigoPlano
 from ciclobox.assinaturas.domain.simulacao import simular_assinatura
-from ciclobox.assinaturas.ports import AssinaturaRepository, PagamentosPort
+from ciclobox.assinaturas.ports import (
+    AssinaturaRepository,
+    HistoricoAssinaturaRepository,
+    PagamentosPort,
+)
 from ciclobox.shared.erros import RegraDeNegocioError
 
 
@@ -20,6 +24,7 @@ def assinar(
     hoje: date,
     assinaturas: AssinaturaRepository,
     pagamentos: PagamentosPort,
+    historico: HistoricoAssinaturaRepository,
 ) -> Assinatura:
     """HU06. Cria a assinatura e cobra o valor calculado na simulação (HU05)."""
     simulacao = simular_assinatura(pet, porte, plano, cupom)
@@ -32,4 +37,5 @@ def assinar(
     assert assinatura.id is not None  # noqa: S101 - o repositório sempre devolve com id
 
     pagamentos.registrar_pagamento(usuario_id, assinatura.id, forma_pagamento, simulacao.total)
+    historico.registrar(assinatura.id, AcaoHistorico.ASSINOU)
     return assinatura

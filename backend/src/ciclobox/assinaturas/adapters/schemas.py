@@ -1,12 +1,16 @@
 """Formato do JSON de entrada e saída das rotas de assinaturas (ver docs/backlog.md)."""
 
-from datetime import date
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import Annotated, Self
 
 from pydantic import BaseModel, Field, StringConstraints, model_validator
 
-from ciclobox.assinaturas.domain.assinatura import Assinatura, FormaPagamento
+from ciclobox.assinaturas.domain.assinatura import (
+    Assinatura,
+    FormaPagamento,
+    RegistroHistorico,
+)
 from ciclobox.assinaturas.domain.pet import PetDoClube, Porte
 from ciclobox.assinaturas.domain.plano import CodigoPlano
 
@@ -87,4 +91,21 @@ class AssinaturaResposta(BaseModel):
             valor_por_caixa=assinatura.valor_por_caixa,
             proxima_entrega=assinatura.proxima_entrega,
             entrega_atual=EntregaAtualResposta(status=assinatura.status_entrega.value),
+        )
+
+
+class TrocarPlanoEntrada(BaseModel):
+    plano: CodigoPlano
+
+
+class HistoricoResposta(BaseModel):
+    acao: str
+    data: datetime
+
+    @classmethod
+    def de(cls, registro: RegistroHistorico) -> "HistoricoResposta":
+        # Sai no JSON como "2026-11-24T10:30:00Z" (padrão de datas do backlog).
+        return cls(
+            acao=registro.acao.value,
+            data=registro.data.astimezone(UTC).replace(microsecond=0),
         )

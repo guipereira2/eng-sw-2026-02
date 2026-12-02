@@ -1,13 +1,15 @@
 from dataclasses import replace
-from datetime import date
+from datetime import UTC, date, datetime
 from decimal import Decimal
 
 import pytest
 
 from ciclobox.assinaturas.application.assinar import assinar
 from ciclobox.assinaturas.domain.assinatura import (
+    AcaoHistorico,
     Assinatura,
     FormaPagamento,
+    RegistroHistorico,
     StatusAssinatura,
     StatusEntrega,
     somar_um_mes,
@@ -74,6 +76,10 @@ class AssinaturasEmMemoria:
                 return assinatura
         return None
 
+    def buscar_ultima_do_usuario(self, usuario_id: int) -> Assinatura | None:
+        do_usuario = [a for a in self.salvas if a.usuario_id == usuario_id]
+        return do_usuario[-1] if do_usuario else None
+
 
 class PagamentosFalso:
     def __init__(self) -> None:
@@ -85,8 +91,26 @@ class PagamentosFalso:
         self.cobrancas.append((usuario_id, assinatura_id, forma, valor))
 
 
+class HistoricoEmMemoria:
+    def __init__(self) -> None:
+        self.registros: list[tuple[int, AcaoHistorico]] = []
+
+    def registrar(self, assinatura_id: int, acao: AcaoHistorico) -> None:
+        self.registros.append((assinatura_id, acao))
+
+    def listar(self, assinatura_id: int) -> list[RegistroHistorico]:
+        return [
+            RegistroHistorico(acao, datetime(2026, 11, 24, 10, 30, tzinfo=UTC))
+            for id_, acao in self.registros
+            if id_ == assinatura_id
+        ]
+
+
 def assinar_cao_medio_trimestral(
-    assinaturas: AssinaturasEmMemoria, pagamentos: PagamentosFalso, cupom: str | None
+    assinaturas: AssinaturasEmMemoria,
+    pagamentos: PagamentosFalso,
+    cupom: str | None,
+    historico: HistoricoEmMemoria | None = None,
 ) -> Assinatura:
     return assinar(
         usuario_id=42,
@@ -99,7 +123,18 @@ def assinar_cao_medio_trimestral(
         hoje=HOJE,
         assinaturas=assinaturas,
         pagamentos=pagamentos,
+        historico=historico if historico is not None else HistoricoEmMemoria(),
     )
+
+
+def test_assinar_registra_no_historico():
+    historico = HistoricoEmMemoria()
+
+    assinatura = assinar_cao_medio_trimestral(
+        AssinaturasEmMemoria(), PagamentosFalso(), None, historico
+    )
+
+    assert historico.registros == [(assinatura.id, AcaoHistorico.ASSINOU)]
 
 
 def test_assinar_salva_e_cobra_o_total_da_simulacao():
