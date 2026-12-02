@@ -2,18 +2,21 @@
 
 from decimal import Decimal
 
+from sqlalchemy.orm import Session
+
 from ciclobox.assinaturas.domain.assinatura import FormaPagamento
+from ciclobox.pagamentos import facade as pagamentos
 
 
-class PagamentosProvisorio:
-    """Implementa `ciclobox.assinaturas.ports.PagamentosPort` enquanto a HU19 não existe.
+class PagamentosViaFachada:
+    """Implementa `ciclobox.assinaturas.ports.PagamentosPort` chamando a fachada de pagamentos."""
 
-    PROVISÓRIO: não grava nada, a cobrança é só simulada. Quando a HU19 publicar
-    `pagamentos.facade.registrar_pagamento`, trocar por uma classe que chame a fachada,
-    com `origem="assinatura"`.
-    """
+    def __init__(self, session: Session) -> None:
+        self._session = session
 
     def registrar_pagamento(
         self, usuario_id: int, assinatura_id: int, forma: FormaPagamento, valor: Decimal
     ) -> None:
-        return None
+        pagamentos.registrar_pagamento(
+            self._session, usuario_id, "assinatura", assinatura_id, forma.value, valor
+        )

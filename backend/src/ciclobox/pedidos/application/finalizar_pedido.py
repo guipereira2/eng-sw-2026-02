@@ -8,6 +8,7 @@ from ciclobox.pedidos.ports import (
     CatalogoPort,
     ClubePort,
     CompraProgramadaRepository,
+    PagamentosPort,
     PedidoRepository,
 )
 
@@ -23,8 +24,9 @@ def finalizar_pedido(
     clube: ClubePort,
     pedidos: PedidoRepository,
     compras_programadas: CompraProgramadaRepository,
+    pagamentos: PagamentosPort,
 ) -> Pedido:
-    """HU13. Cria o pedido já pago e uma compra programada para cada item com frequência."""
+    """HU13. Cria o pedido, cobra o total (HU19) e gera as compras programadas."""
     produtos = catalogo.buscar_produtos({item.produto_id for item in itens})
     linhas = montar_linhas(itens, produtos)
     pedido = Pedido.criar(
@@ -36,6 +38,7 @@ def finalizar_pedido(
     )
     pedido = pedidos.salvar(pedido)
     assert pedido.id is not None  # noqa: S101 - o repositório sempre devolve com id
+    pagamentos.registrar_pagamento(usuario_id, pedido.id, forma_pagamento, pedido.totais.total)
 
     for item in pedido.itens:
         if item.frequencia_dias is not None:

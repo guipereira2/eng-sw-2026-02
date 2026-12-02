@@ -6,6 +6,7 @@ from alembic import context
 import ciclobox.assinaturas.adapters.models  # noqa: F401
 import ciclobox.catalogo.adapters.models  # noqa: F401
 import ciclobox.contas.adapters.models  # noqa: F401
+import ciclobox.pagamentos.adapters.models  # noqa: F401
 import ciclobox.pedidos.adapters.models  # noqa: F401
 from ciclobox.shared.config import get_settings
 from ciclobox.shared.database import Base, get_engine
