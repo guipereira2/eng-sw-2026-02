@@ -283,6 +283,16 @@ def test_acao_recusada_nao_entra_no_historico(client: TestClient, assinatura_id:
     assert [registro["acao"] for registro in resposta.json()] == ["assinou"]
 
 
+def test_historico_continua_visivel_depois_de_cancelar(client: TestClient, assinatura_id: int):
+    acao(client, "pausar")
+    acao(client, "cancelar")
+
+    resposta = client.get("/api/assinaturas/minha/historico", headers=USUARIO)
+
+    assert resposta.status_code == 200
+    assert [registro["acao"] for registro in resposta.json()] == ["assinou", "pausou", "cancelou"]
+
+
 def test_assinatura_nova_comeca_com_historico_novo(client: TestClient, assinatura_id: int):
     acao(client, "pausar")
     acao(client, "cancelar")

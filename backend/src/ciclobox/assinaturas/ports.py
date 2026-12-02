@@ -16,6 +16,10 @@ class AssinaturaRepository(Protocol):
         """A assinatura não cancelada do usuário (ativa ou pausada), se tiver."""
         ...
 
+    def buscar_ultima_do_usuario(self, usuario_id: int) -> Assinatura | None:
+        """A assinatura mais recente do usuário, mesmo cancelada (para o histórico, HU11)."""
+        ...
+
 
 class HistoricoAssinaturaRepository(Protocol):
     """HU11. A data de cada registro é a do momento em que ele é gravado."""

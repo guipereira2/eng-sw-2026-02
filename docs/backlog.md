@@ -501,7 +501,7 @@ Nenhum dos dois tem corpo na requisição.
 ```
 
 **Regras:**
-- Do mais antigo para o mais novo. É o histórico da assinatura não cancelada do cliente: sem ela, `404`. Quem assina de novo começa um histórico novo.
+- Do mais antigo para o mais novo. É o histórico da assinatura mais recente do cliente, mesmo cancelada, para o `cancelou` aparecer. Sem nenhuma assinatura, `404`. Quem assina de novo começa um histórico novo.
 - Ações: `assinou`, `pausou`, `retomou`, `pulou_caixa`, `trocou_plano` e `cancelou`. Ação recusada (`409`) não entra.
 - Avançar a entrega da caixa (HU15) não entra: é uma rota da demo, não uma ação do assinante.
 

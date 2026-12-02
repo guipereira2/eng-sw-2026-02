@@ -715,7 +715,8 @@ async function carregarAssinatura(silencioso = false){
     const r = await api("GET", "/api/assinaturas/minha");
     assinatura.estado = r.ok ? "ok" : r.status === 404 ? "sem" : "erro";
     assinatura.dados = r.ok ? r.dados : null;
-    const h = r.ok ? await api("GET", "/api/assinaturas/minha/historico") : null;
+    // Sem assinatura ativa, o histórico ainda pode existir: é o da última, cancelada (HU11).
+    const h = r.ok || r.status === 404 ? await api("GET", "/api/assinaturas/minha/historico") : null;
     assinatura.historico = h && h.ok ? h.dados : [];
   } catch { Object.assign(assinatura, { estado: "erro", dados: null, historico: [] }); }
   renderAccount();
@@ -735,7 +736,8 @@ function renderAssinaturaDaApi(){
   if(assinatura.estado === "erro"){ a.innerHTML = aviso("Não foi possível carregar sua assinatura", "Tente recarregar a página."); return; }
   if(assinatura.estado !== "ok"){
     a.innerHTML = aviso("Nenhuma assinatura ainda", "Monte sua caixa e finalize o pedido para ver aqui o status da entrega e as opções da assinatura.",
-      `<a class="btn btn-primary" href="#montar">Montar minha caixa</a>`);
+      `<a class="btn btn-primary" href="#montar">Montar minha caixa</a>`) +
+      (assinatura.historico.length ? `<h3 style="margin-top:24px">Histórico da última assinatura</h3>${logDoHistorico()}` : "");
     return;
   }
   const s = assinatura.dados;
@@ -763,8 +765,11 @@ function renderAssinaturaDaApi(){
       <select id="aPlanoApi" aria-label="Trocar plano">${Object.entries(PLANS).map(([k,p])=>`<option value="${k}" ${k===s.plano?"selected":""}>Plano ${p.nome.toLowerCase()}</option>`).join("")}</select>
       <button class="btn btn-danger btn-sm" type="button" data-assinatura="cancelar">Cancelar assinatura</button>
     </div>
-    <div class="log" aria-label="Histórico">${assinatura.historico.slice().reverse().map(h => `<div>• ${TEXTO_DO_HISTORICO[h.acao] || esc(h.acao)} em ${dataEHora(h.data)}</div>`).join("")}</div>`;
+    ${logDoHistorico()}`;
 }
+
+const logDoHistorico = () => `<div class="log" aria-label="Histórico">${assinatura.historico.slice().reverse()
+  .map(h => `<div>• ${TEXTO_DO_HISTORICO[h.acao] || esc(h.acao)} em ${dataEHora(h.data)}</div>`).join("")}</div>`;
 
 const MENSAGEM_DA_ASSINATURA = {
   "avancar-entrega": s => `Pedido ${s.entrega_atual.status.toLowerCase()}`,
@@ -785,7 +790,7 @@ async function acaoDaAssinatura(acao, controle, corpo){
   } catch {
     toast("Não foi possível falar com o servidor.");
   }
-  // Recarrega para trazer o histórico novo (e, depois de cancelar, o "Nenhuma assinatura").
+  // Recarrega para trazer o histórico novo (e, depois de cancelar, o "Nenhuma assinatura" com o histórico).
   await carregarAssinatura(true);
 }
 

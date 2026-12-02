@@ -1,7 +1,8 @@
 """Ações do assinante sobre a própria assinatura (HU07 a HU11).
 
-Todas agem sobre a assinatura não cancelada do usuário. Sem ela, `buscar_minha_assinatura`
-responde 404. Cada ação que muda a assinatura fica registrada no histórico (HU11).
+As ações agem sobre a assinatura não cancelada do usuário. Sem ela, `buscar_minha_assinatura`
+responde 404. Cada ação que muda a assinatura fica registrada no histórico (HU11), que é o da
+assinatura mais recente, mesmo cancelada.
 """
 
 from datetime import date
@@ -10,6 +11,7 @@ from ciclobox.assinaturas.application.buscar_minha_assinatura import buscar_minh
 from ciclobox.assinaturas.domain.assinatura import AcaoHistorico, Assinatura, RegistroHistorico
 from ciclobox.assinaturas.domain.plano import CodigoPlano
 from ciclobox.assinaturas.ports import AssinaturaRepository, HistoricoAssinaturaRepository
+from ciclobox.shared.erros import NaoEncontradoError
 
 
 def _salvar_e_registrar(
@@ -78,7 +80,11 @@ def cancelar_assinatura(
 def listar_historico(
     usuario_id: int, assinaturas: AssinaturaRepository, historico: HistoricoAssinaturaRepository
 ) -> list[RegistroHistorico]:
-    """HU11. O histórico da assinatura não cancelada do usuário."""
-    assinatura = buscar_minha_assinatura(usuario_id, assinaturas)
-    assert assinatura.id is not None  # noqa: S101 - veio do banco
+    """HU11. O histórico da assinatura mais recente do usuário, mesmo cancelada.
+
+    Assim o "cancelou" aparece depois de cancelar. Quem assina de novo começa um histórico novo.
+    """
+    assinatura = assinaturas.buscar_ultima_do_usuario(usuario_id)
+    if assinatura is None or assinatura.id is None:
+        raise NaoEncontradoError("Você não tem uma assinatura")
     return historico.listar(assinatura.id)

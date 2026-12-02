@@ -76,6 +76,10 @@ class AssinaturasEmMemoria:
                 return assinatura
         return None
 
+    def buscar_ultima_do_usuario(self, usuario_id: int) -> Assinatura | None:
+        do_usuario = [a for a in self.salvas if a.usuario_id == usuario_id]
+        return do_usuario[-1] if do_usuario else None
+
 
 class PagamentosFalso:
     def __init__(self) -> None:

@@ -35,6 +35,16 @@ class SqlAlchemyAssinaturaRepository:
         model = self._session.scalars(consulta).one_or_none()
         return _para_entidade(model) if model else None
 
+    def buscar_ultima_do_usuario(self, usuario_id: int) -> Assinatura | None:
+        consulta = (
+            select(AssinaturaModel)
+            .where(AssinaturaModel.usuario_id == usuario_id)
+            .order_by(AssinaturaModel.id.desc())
+            .limit(1)
+        )
+        model = self._session.scalars(consulta).one_or_none()
+        return _para_entidade(model) if model else None
+
 
 def _novo_model(assinatura: Assinatura) -> AssinaturaModel:
     return AssinaturaModel(
