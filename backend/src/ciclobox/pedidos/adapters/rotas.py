@@ -1,14 +1,13 @@
 from datetime import date
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Path, status
-from sqlalchemy.orm import Session
+from fastapi import APIRouter, Path, status
 
 from ciclobox.contas.facade import UsuarioLogado, UsuarioLogadoOpcional
 from ciclobox.pedidos.adapters.compra_programada_repository import (
     SqlAlchemyCompraProgramadaRepository,
 )
-from ciclobox.pedidos.adapters.integracoes import CatalogoViaFachada, ClubeProvisorio
+from ciclobox.pedidos.adapters.integracoes import CatalogoViaFachada, ClubeViaFachada
 from ciclobox.pedidos.adapters.pedido_repository import SqlAlchemyPedidoRepository
 from ciclobox.pedidos.adapters.schemas import (
     CarrinhoEntrada,
@@ -32,11 +31,10 @@ from ciclobox.pedidos.application.listar_compras_programadas import listar_compr
 from ciclobox.pedidos.application.listar_pedidos import listar_pedidos
 from ciclobox.pedidos.domain.carrinho import ItemCarrinho
 from ciclobox.pedidos.domain.pedido import FormaPagamento
-from ciclobox.shared.database import get_session
+from ciclobox.shared.database import Sessao
 
 router = APIRouter(prefix="/api", tags=["pedidos"])
 
-Sessao = Annotated[Session, Depends(get_session)]
 # Limite do integer do Postgres: id maior responde 422 em vez de estourar a consulta.
 IdCompraProgramada = Annotated[int, Path(ge=1, le=2_147_483_647)]
 
@@ -52,7 +50,7 @@ def calcular_totais(
     corpo: CarrinhoEntrada, session: Sessao, usuario_id: UsuarioLogadoOpcional
 ) -> TotaisResposta:
     resumo = calcular_totais_do_carrinho(
-        _itens(corpo), usuario_id, CatalogoViaFachada(session), ClubeProvisorio()
+        _itens(corpo), usuario_id, CatalogoViaFachada(session), ClubeViaFachada(session)
     )
     totais = resumo.totais
     return TotaisResposta(
@@ -76,7 +74,7 @@ def criar_pedido(
         forma_pagamento=FormaPagamento(corpo.forma_pagamento),
         hoje=date.today(),
         catalogo=CatalogoViaFachada(session),
-        clube=ClubeProvisorio(),
+        clube=ClubeViaFachada(session),
         pedidos=SqlAlchemyPedidoRepository(session),
         compras_programadas=SqlAlchemyCompraProgramadaRepository(session),
     )

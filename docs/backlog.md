@@ -13,7 +13,7 @@ As regras de negócio vieram do protótipo em `frontend/index.html`, que foi só
 | Antes de começar (implementado) | T01, T02, T03 | vários |
 | Login e cadastro (implementado) | HU01, HU02 | `contas` |
 | Catálogo (implementado) | HU03 | `catalogo` |
-| Assinar o Clube | HU04, HU05, HU06 | `assinaturas` |
+| Assinar o Clube (implementado, com provisórios)| HU04, HU05, HU06 | `assinaturas` |
 | Gerenciar a assinatura | HU07, HU08, HU09, HU10, HU11 | `assinaturas` |
 | Carrinho e pedidos da loja (implementado, com provisórios) | HU12, HU13, HU14, HU15 | `pedidos` |
 | Compra programada (implementado) | HU16, HU17, HU18 | `pedidos` |
@@ -27,11 +27,11 @@ Escolhas feitas porque uma parte de outro fluxo ainda não existia. Cada uma diz
 
 | Onde | O que foi feito | Por quê | Quando resolver |
 |---|---|---|---|
-| Desconto e frete de membro na loja | `ClubeProvisorio` (em `pedidos/adapters/integracoes.py`) responde sempre "não é membro". Pela API, o desconto de 10% e o frete grátis de membro nunca aparecem. A regra em si está pronta e testada. | O `eh_membro` da fachada de `assinaturas` (HU06) ainda não existe. | Quando a HU06 publicar `assinaturas.facade.eh_membro`: criar uma classe que chame a fachada, como a `CatalogoViaFachada`, e usar no lugar do `ClubeProvisorio` em `pedidos/adapters/rotas.py`. |
+||
 | Fachada do `catalogo` | A função `buscar_produtos(session, ids)` foi criada pelo fluxo de pedidos, junto com `buscar_por_ids` no repositório. | O carrinho precisa de preço e nome, e a HU03 ainda não tinha sido feita. | Quem pegar a HU03 não precisa refazer: só seguir com listagem, filtros e rotas. |
-| Compra programada | Ao finalizar o pedido, cada item com frequência já gera uma compra programada. A entidade `CompraProgramada`, a tabela `compras_programadas` e o repositório (só `salvar`) já existem. | Decisão do grupo de adiantar a criação junto com a HU13. | Quem pegar a HU16 a HU18 continua desses arquivos: falta listar, pausar, retomar, pular, cancelar e trocar frequência. |
 | Pagamento do pedido | O pedido nasce `Pago`, mas nenhum pagamento é registrado. | O módulo `pagamentos` (HU19) ainda não existe. | Quando a HU19 existir: chamar `registrar_pagamento` no fim de `pedidos/application/finalizar_pedido.py`. |
-| Caixa do Clube | `POST /api/assinaturas/minha/avancar-entrega` (parte da HU15) não foi feito. | Fica no módulo `assinaturas`, do fluxo da Thaís. | Junto com a HU06. A sequência de status pode copiar a do `pedidos/domain/pedido.py`. |
+| Pagamento da assinatura | `PagamentosProvisorio` (em `assinaturas/adapters/integracoes.py`) não grava nada: a cobrança da assinatura é só simulada. | O módulo `pagamentos` (HU19) ainda não existe. | Quando a HU19 existir: criar uma classe que chame `pagamentos.facade.registrar_pagamento` com `origem="assinatura"` e usar no lugar do `PagamentosProvisorio` em `assinaturas/adapters/rotas.py`. |
+
 
 ## Padrões para todos
 
@@ -68,7 +68,7 @@ Para o código ficar com a mesma cara, independente de quem fez:
   - `DadoInvalidoError` → `422` (ex.: produto que não aceita compra programada).
   - `RegraDeNegocioError` → `409` (ex.: avançar pedido já entregue).
   - `NaoEncontradoError` → `404` (ex.: pedido de outro usuário).
-- **Sessão de banco nas rotas:** usar a dependência `get_session` de `ciclobox/shared/database.py`. Ela faz commit se a rota terminar bem e rollback se der erro. Exemplo em `pedidos/adapters/rotas.py`.
+- **Sessão de banco nas rotas:** usar o tipo `Sessao` de `ciclobox/shared/database.py` no parâmetro da rota (`session: Sessao`), não `Depends(get_session)` direto. Ele faz commit se a rota terminar bem e rollback se der erro, e o commit acontece antes de a resposta sair, então o front pode chamar outra rota logo em seguida sem ler dado velho. Exemplo em `pedidos/adapters/rotas.py`.
 - **Login nas rotas:** usar `UsuarioLogado` de `ciclobox/contas/facade.py` como tipo do parâmetro (`usuario_id: UsuarioLogado`). A rota recebe o id do dono do token, ou responde `401` sozinha. Para login opcional, `UsuarioLogadoOpcional` (`None` sem token). Exemplo em `pedidos/adapters/rotas.py`.
 - **Entre módulos:** guardar só o id (ex.: `usuario_id`), sem chave estrangeira para tabela de outro módulo.
 - **Migration:** uma por PR. Antes do merge, atualizar a branch com a `main`; se outra migration entrou antes, regerar a sua.
@@ -215,7 +215,7 @@ Depois do T03 pronto, cada um segue o mesmo caminho. O passo a passo está no fi
 
 ## Fluxo: Assinar o Clube
 
-### HU04: Listar planos
+### HU04: Listar planos (implementado)
 
 > Como cliente, quero ver os planos do Clube para escolher o que cabe no meu bolso.
 
@@ -234,7 +234,7 @@ Depois do T03 pronto, cada um segue o mesmo caminho. O passo a passo está no fi
 - [X] Planos como constante no `domain/` (não precisa de tabela, são fixos).
 - [X] Rota.
 
-### HU05: Calcular o preço da assinatura
+### HU05: Calcular o preço da assinatura (implementado)
 
 > Como cliente, quero ver o valor final antes de assinar.
 
@@ -269,7 +269,7 @@ Depois do T03 pronto, cada um segue o mesmo caminho. O passo a passo está no fi
 - [x] Rota.
 - [x] Testes: cada plano, cada porte, gato sem porte, com e sem cupom, frete do anual.
 
-### HU06: Assinar o Clube
+### HU06: Assinar o Clube (implementado)
 
 > Como cliente, quero assinar o Clube para receber uma caixa surpresa todo mês.
 
@@ -337,13 +337,13 @@ Erro de assinatura duplicada:
 - Se o cliente já tem uma assinatura não cancelada: `409`.
 
 **Tarefas:**
-- [ ] Entidade `Assinatura` no `domain/` com status, plano, pet, porte, próxima entrega e status da caixa atual.
-- [ ] Tabela `assinaturas` e migration.
-- [ ] Repositório com `salvar` e `buscar_ativa_do_usuario`.
-- [ ] Caso de uso `assinar`, que usa o cálculo da HU05 e registra o pagamento pela fachada de `pagamentos` (HU19; enquanto não existir, deixar um ponto para ligar depois).
-- [ ] `facade.py` com `eh_membro(usuario_id)`, que o fluxo da loja vai usar.
-- [ ] Rotas.
-- [ ] Testes: assinatura ok, CEP inválido, cartão inválido, assinatura duplicada.
+- [x] Entidade `Assinatura` no `domain/` com status, plano, pet, porte, próxima entrega e status da caixa atual.
+- [x] Tabela `assinaturas` e migration.
+- [x] Repositório com `salvar` e `buscar_ativa_do_usuario`.
+- [x] Caso de uso `assinar`, que usa o cálculo da HU05 e registra o pagamento pela fachada de `pagamentos` (HU19; enquanto não existir, deixar um ponto para ligar depois).
+- [x] `facade.py` com `eh_membro(usuario_id)`, que o fluxo da loja vai usar.
+- [x] Rotas.
+- [x] Testes: assinatura ok, CEP inválido, cartão inválido, assinatura duplicada.
 
 ## Fluxo: Gerenciar a assinatura
 
@@ -506,7 +506,7 @@ Nenhum dos dois tem corpo na requisição.
 
 O carrinho fica no front. A API só recebe os itens na hora de calcular e de fechar o pedido. Assim não precisa de tabela de carrinho.
 
-### HU12: Calcular os totais do carrinho (implementado, membro provisório)
+### HU12: Calcular os totais do carrinho (implementado)
 
 > Como cliente, quero ver descontos e frete antes de fechar o pedido.
 
@@ -542,7 +542,7 @@ O carrinho fica no front. A API só recebe os itens na hora de calcular e de fec
 
 **Tarefas:**
 - [x] Função de cálculo no `domain/`, sem banco.
-- [x] Caso de uso que busca os produtos no `catalogo` e o status de membro em `assinaturas`. O status de membro é provisório (ver "Decisões provisórias").
+- [x] Caso de uso que busca os produtos no `catalogo` e o status de membro em `assinaturas`.
 - [x] Rota.
 - [x] Testes: sem desconto, só programada, só membro, os dois juntos, frete grátis no limite de R$ 150.
 
@@ -630,7 +630,7 @@ Devolve a lista de pedidos do usuário, do mais novo para o mais antigo. Cada it
 - [x] Rota.
 - [x] Teste: um usuário não vê o pedido do outro.
 
-### HU15: Avançar o status do pedido (implementado só para a loja)
+### HU15: Avançar o status do pedido (implementado)
 
 > Como operador da demo, quero avançar o status de um pedido para simular a entrega.
 
@@ -676,7 +676,7 @@ Nenhum dos dois tem corpo na requisição. Cada um devolve o recurso atualizado:
 
 **Tarefas:**
 - [x] Pedidos da loja: sequência de status e `avancar_status()` em `pedidos/domain/pedido.py`, caso de uso, rota e testes (cada passo, `409` no final e `404` para pedido de outro usuário).
-- [ ] Caixa do Clube: `POST /api/assinaturas/minha/avancar-entrega`, no módulo `assinaturas` (ver "Decisões provisórias").
+- [x] Caixa do Clube: `POST /api/assinaturas/minha/avancar-entrega`, no módulo `assinaturas`.
 
 ## Fluxo: Compra programada
 

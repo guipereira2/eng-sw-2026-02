@@ -3,6 +3,7 @@ from logging.config import fileConfig
 from alembic import context
 
 # Cada módulo com tabela importa o seu models.py aqui, senão o Alembic não enxerga a tabela.
+import ciclobox.assinaturas.adapters.models  # noqa: F401
 import ciclobox.catalogo.adapters.models  # noqa: F401
 import ciclobox.contas.adapters.models  # noqa: F401
 import ciclobox.pedidos.adapters.models  # noqa: F401

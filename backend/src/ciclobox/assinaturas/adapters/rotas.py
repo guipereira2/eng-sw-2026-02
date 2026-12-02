@@ -1,12 +1,23 @@
-from fastapi import APIRouter
+from datetime import date
 
+from fastapi import APIRouter, status
+
+from ciclobox.assinaturas.adapters.assinatura_repository import SqlAlchemyAssinaturaRepository
+from ciclobox.assinaturas.adapters.integracoes import PagamentosProvisorio
 from ciclobox.assinaturas.adapters.schemas import (
+    AssinaturaEntrada,
+    AssinaturaResposta,
     PlanoResposta,
     SimulacaoEntrada,
     SimulacaoResposta,
 )
+from ciclobox.assinaturas.application.assinar import assinar
+from ciclobox.assinaturas.application.avancar_entrega import avancar_entrega
+from ciclobox.assinaturas.application.buscar_minha_assinatura import buscar_minha_assinatura
 from ciclobox.assinaturas.domain.plano import PLANOS
 from ciclobox.assinaturas.domain.simulacao import simular_assinatura
+from ciclobox.contas.facade import UsuarioLogado
+from ciclobox.shared.database import Sessao
 
 router = APIRouter(prefix="/api", tags=["assinaturas"])
 
@@ -36,3 +47,34 @@ def simular(corpo: SimulacaoEntrada) -> SimulacaoResposta:
         desconto_cupom=simulacao.desconto_cupom,
         total=simulacao.total,
     )
+
+
+@router.post("/assinaturas", status_code=status.HTTP_201_CREATED)
+def criar_assinatura(
+    corpo: AssinaturaEntrada, session: Sessao, usuario_id: UsuarioLogado
+) -> AssinaturaResposta:
+    assinatura = assinar(
+        usuario_id=usuario_id,
+        pet=corpo.pet,
+        porte=corpo.porte,
+        plano=corpo.plano,
+        cupom=corpo.cupom,
+        cep=corpo.cep,
+        forma_pagamento=corpo.pagamento.forma,
+        hoje=date.today(),
+        assinaturas=SqlAlchemyAssinaturaRepository(session),
+        pagamentos=PagamentosProvisorio(),
+    )
+    return AssinaturaResposta.de(assinatura)
+
+
+@router.get("/assinaturas/minha")
+def ver_minha_assinatura(session: Sessao, usuario_id: UsuarioLogado) -> AssinaturaResposta:
+    assinatura = buscar_minha_assinatura(usuario_id, SqlAlchemyAssinaturaRepository(session))
+    return AssinaturaResposta.de(assinatura)
+
+
+@router.post("/assinaturas/minha/avancar-entrega")
+def avancar_entrega_da_caixa(session: Sessao, usuario_id: UsuarioLogado) -> AssinaturaResposta:
+    assinatura = avancar_entrega(usuario_id, SqlAlchemyAssinaturaRepository(session))
+    return AssinaturaResposta.de(assinatura)
