@@ -13,11 +13,11 @@ As regras de negócio vieram do protótipo em `frontend/index.html`, que foi só
 | Antes de começar (implementado) | T01, T02, T03 | vários |
 | Login e cadastro (implementado) | HU01, HU02 | `contas` |
 | Catálogo (implementado) | HU03 | `catalogo` |
-| Assinar o Clube (implementado, com provisórios)| HU04, HU05, HU06 | `assinaturas` |
+| Assinar o Clube (implementado) | HU04, HU05, HU06 | `assinaturas` |
 | Gerenciar a assinatura (implementado) | HU07, HU08, HU09, HU10, HU11 | `assinaturas` |
-| Carrinho e pedidos da loja (implementado, com provisórios) | HU12, HU13, HU14, HU15 | `pedidos` |
+| Carrinho e pedidos da loja (implementado) | HU12, HU13, HU14, HU15 | `pedidos` |
 | Compra programada (implementado) | HU16, HU17, HU18 | `pedidos` |
-| Pagamentos | HU19 | `pagamentos` |
+| Pagamentos (implementado) | HU19 | `pagamentos` |
 
 As histórias marcadas com **(se der tempo)** podem ficar de fora se o prazo apertar.
 
@@ -29,8 +29,6 @@ Escolhas feitas porque uma parte de outro fluxo ainda não existia. Cada uma diz
 |---|---|---|---|
 ||
 | Fachada do `catalogo` | A função `buscar_produtos(session, ids)` foi criada pelo fluxo de pedidos, junto com `buscar_por_ids` no repositório. | O carrinho precisa de preço e nome, e a HU03 ainda não tinha sido feita. | Quem pegar a HU03 não precisa refazer: só seguir com listagem, filtros e rotas. |
-| Pagamento do pedido | O pedido nasce `Pago`, mas nenhum pagamento é registrado. | O módulo `pagamentos` (HU19) ainda não existe. | Quando a HU19 existir: chamar `registrar_pagamento` no fim de `pedidos/application/finalizar_pedido.py`. |
-| Pagamento da assinatura | `PagamentosProvisorio` (em `assinaturas/adapters/integracoes.py`) não grava nada: a cobrança da assinatura é só simulada. | O módulo `pagamentos` (HU19) ainda não existe. | Quando a HU19 existir: criar uma classe que chame `pagamentos.facade.registrar_pagamento` com `origem="assinatura"` e usar no lugar do `PagamentosProvisorio` em `assinaturas/adapters/rotas.py`. |
 
 
 ## Padrões para todos
@@ -554,7 +552,7 @@ O carrinho fica no front. A API só recebe os itens na hora de calcular e de fec
 - [x] Rota.
 - [x] Testes: sem desconto, só programada, só membro, os dois juntos, frete grátis no limite de R$ 150.
 
-### HU13: Finalizar pedido da loja (implementado, sem pagamento)
+### HU13: Finalizar pedido da loja (implementado)
 
 > Como cliente, quero finalizar minha compra.
 
@@ -601,7 +599,7 @@ O carrinho fica no front. A API só recebe os itens na hora de calcular e de fec
 - [x] Tabelas `pedidos` e `itens_pedido` e migration.
 - [x] Repositório.
 - [x] Caso de uso `finalizar_pedido`: calcula, salva o pedido e cria as compras programadas.
-- [ ] Registrar o pagamento (HU19), quando o módulo `pagamentos` existir.
+- [x] Registrar o pagamento (HU19).
 - [x] Rota.
 - [x] Testes: pedido ok, carrinho vazio, CEP inválido, item programado gera compra programada.
 
@@ -799,7 +797,7 @@ Nenhum tem corpo na requisição.
 
 ## Fluxo: Pagamentos
 
-### HU19: Registrar pagamento simulado (se der tempo)
+### HU19: Registrar pagamento simulado (implementado)
 
 > Como sistema, quero registrar cada cobrança para ter o histórico de pagamentos.
 
@@ -807,20 +805,22 @@ Nenhum tem corpo na requisição.
 
 ```python
 # pagamentos/facade.py
-def registrar_pagamento(usuario_id: int, origem: str, origem_id: int, forma: str, valor: Decimal) -> int: ...
+def registrar_pagamento(session: Session, usuario_id: int, origem: str, origem_id: int, forma: str, valor: Decimal) -> int: ...
 ```
 
 **Regras:**
 - `origem` é `pedido` ou `assinatura`.
 - `forma`: `pix`, `cartao` ou `boleto`.
-- O gateway é simulado e sempre aprova.
+- O gateway é simulado e sempre aprova. Cada pagamento guarda o código de autorização que ele devolve.
+- Valor zero ou negativo: `422`, sem chegar ao gateway.
+- A fachada recebe a sessão do banco, como a do `catalogo`, para gravar na mesma transação de quem chama.
 
 **Tarefas:**
-- [ ] Entidade `Pagamento`, tabela `pagamentos` e migration.
-- [ ] Gateway simulado no `adapters/`, atrás de uma interface no `ports.py`.
-- [ ] Fachada.
-- [ ] Ligar nas HU06 e HU13.
-- [ ] Teste do registro.
+- [x] Entidade `Pagamento`, tabela `pagamentos` e migration.
+- [x] Gateway simulado no `adapters/`, atrás de uma interface no `ports.py`.
+- [x] Fachada.
+- [x] Ligar nas HU06 e HU13.
+- [x] Teste do registro.
 
 ## Resumo dos endpoints
 

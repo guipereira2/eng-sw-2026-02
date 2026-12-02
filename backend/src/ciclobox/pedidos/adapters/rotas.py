@@ -7,7 +7,11 @@ from ciclobox.contas.facade import UsuarioLogado, UsuarioLogadoOpcional
 from ciclobox.pedidos.adapters.compra_programada_repository import (
     SqlAlchemyCompraProgramadaRepository,
 )
-from ciclobox.pedidos.adapters.integracoes import CatalogoViaFachada, ClubeViaFachada
+from ciclobox.pedidos.adapters.integracoes import (
+    CatalogoViaFachada,
+    ClubeViaFachada,
+    PagamentosViaFachada,
+)
 from ciclobox.pedidos.adapters.pedido_repository import SqlAlchemyPedidoRepository
 from ciclobox.pedidos.adapters.schemas import (
     CarrinhoEntrada,
@@ -77,6 +81,7 @@ def criar_pedido(
         clube=ClubeViaFachada(session),
         pedidos=SqlAlchemyPedidoRepository(session),
         compras_programadas=SqlAlchemyCompraProgramadaRepository(session),
+        pagamentos=PagamentosViaFachada(session),
     )
     return PedidoResposta.de(pedido)
 

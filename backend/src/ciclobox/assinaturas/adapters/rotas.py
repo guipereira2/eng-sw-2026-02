@@ -7,7 +7,7 @@ from ciclobox.assinaturas.adapters.assinatura_repository import SqlAlchemyAssina
 from ciclobox.assinaturas.adapters.historico_repository import (
     SqlAlchemyHistoricoAssinaturaRepository,
 )
-from ciclobox.assinaturas.adapters.integracoes import PagamentosProvisorio
+from ciclobox.assinaturas.adapters.integracoes import PagamentosViaFachada
 from ciclobox.assinaturas.adapters.schemas import (
     AssinaturaEntrada,
     AssinaturaResposta,
@@ -83,7 +83,7 @@ def criar_assinatura(
         forma_pagamento=corpo.pagamento.forma,
         hoje=date.today(),
         assinaturas=SqlAlchemyAssinaturaRepository(session),
-        pagamentos=PagamentosProvisorio(),
+        pagamentos=PagamentosViaFachada(session),
         historico=SqlAlchemyHistoricoAssinaturaRepository(session),
     )
     return AssinaturaResposta.de(assinatura)
