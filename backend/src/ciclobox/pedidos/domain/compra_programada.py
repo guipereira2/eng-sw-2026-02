@@ -3,8 +3,9 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from enum import StrEnum
 
+from ciclobox.pedidos.domain.carrinho import FREQUENCIAS_PERMITIDAS
 from ciclobox.pedidos.domain.pedido import ItemPedido
-from ciclobox.shared.erros import DadoInvalidoError
+from ciclobox.shared.erros import DadoInvalidoError, RegraDeNegocioError
 
 
 class StatusCompraProgramada(StrEnum):
@@ -17,8 +18,8 @@ class StatusCompraProgramada(StrEnum):
 class CompraProgramada:
     """Entrega recorrente de um item comprado na loja.
 
-    Aqui só existe a criação, que acontece ao finalizar o pedido (HU13). Pausar, retomar,
-    pular, cancelar e trocar frequência são do fluxo de compra programada (HU17 e HU18).
+    Nasce ativa ao finalizar o pedido (HU13). Ativa e pausada se alternam, e qualquer uma
+    das duas pode ser cancelada, sem volta (HU17).
     """
 
     usuario_id: int
@@ -46,6 +47,46 @@ class CompraProgramada:
             frequencia_dias=item.frequencia_dias,
             proxima_entrega=hoje + timedelta(days=item.frequencia_dias),
         )
+
+    def pausar(self) -> None:
+        if self.status is not StatusCompraProgramada.ATIVA:
+            raise RegraDeNegocioError("Só é possível pausar uma compra programada ativa")
+        self.status = StatusCompraProgramada.PAUSADA
+
+    def retomar(self, hoje: date) -> None:
+        """Se a próxima entrega venceu durante a pausa, ela passa a ser hoje + frequência."""
+        if self.status is not StatusCompraProgramada.PAUSADA:
+            raise RegraDeNegocioError("Só é possível retomar uma compra programada pausada")
+        self.status = StatusCompraProgramada.ATIVA
+        if self.proxima_entrega < hoje:
+            self.proxima_entrega = hoje + timedelta(days=self.frequencia_dias)
+
+    def pular(self) -> None:
+        if self.status is not StatusCompraProgramada.ATIVA:
+            raise RegraDeNegocioError(
+                "Só é possível pular a entrega de uma compra programada ativa"
+            )
+        self.proxima_entrega += timedelta(days=self.frequencia_dias)
+
+    def cancelar(self) -> None:
+        if self.status is StatusCompraProgramada.CANCELADA:
+            raise RegraDeNegocioError("A compra programada já foi cancelada")
+        self.status = StatusCompraProgramada.CANCELADA
+
+    def trocar_frequencia(self, nova_frequencia: int, hoje: date) -> None:
+        """A próxima entrega muda pela diferença, mas nunca fica antes de amanhã.
+
+        Pausada continua pausada: só a frequência e a data mudam.
+        """
+        if nova_frequencia not in FREQUENCIAS_PERMITIDAS:
+            raise DadoInvalidoError("A frequência precisa ser de 30, 45 ou 60 dias")
+        if self.status is StatusCompraProgramada.CANCELADA:
+            raise RegraDeNegocioError(
+                "Não é possível trocar a frequência de uma compra programada cancelada"
+            )
+        diferenca = timedelta(days=nova_frequencia - self.frequencia_dias)
+        self.frequencia_dias = nova_frequencia
+        self.proxima_entrega = max(self.proxima_entrega + diferenca, hoje + timedelta(days=1))
 
 
 def visiveis_para_o_cliente(compras: Iterable[CompraProgramada]) -> list[CompraProgramada]:

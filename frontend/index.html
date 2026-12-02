@@ -214,8 +214,8 @@ dialog{max-height:90vh;overflow:auto}
 .order .tl{margin-bottom:14px}
 
 footer{padding:36px 0 48px;color:var(--muted);font-size:14px;text-align:center}
-.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%) translateY(120%);background:var(--ink);color:var(--bg);padding:12px 20px;border-radius:999px;font-weight:600;transition:transform .3s;z-index:20;max-width:calc(100% - 32px);text-align:center}
-.toast.show{transform:translateX(-50%) translateY(0)}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%) translateY(calc(100% + 40px + env(safe-area-inset-bottom,0px)));visibility:hidden;background:var(--ink);color:var(--bg);padding:12px 20px;border-radius:999px;font-weight:600;transition:transform .3s,visibility 0s .3s;z-index:20;max-width:calc(100% - 32px);text-align:center}
+.toast.show{transform:translateX(-50%) translateY(0);visibility:visible;transition:transform .3s,visibility 0s}
 
 /* login */
 .conta-topo{display:flex;align-items:center;gap:10px}
@@ -946,15 +946,14 @@ $("cartLines").addEventListener("change", e => {
   if(v) cartFreq[s.dataset.freq] = v; else delete cartFreq[s.dataset.freq];
   renderCart();
 });
-// TODO: botões de pausar, retomar, pular, cancelar e trocar frequência (HU17 e HU18).
 const programadas = { estado: "deslogado", lista: [] };
 
 // new Date("2026-12-30") seria meia-noite UTC, que no Brasil vira o dia 29.
 function dataDaApi(texto){ const [a, m, d] = texto.split("-").map(Number); return new Date(a, m - 1, d); }
 
-async function carregarProgramadas(){
+async function carregarProgramadas(silencioso = false){
   if(!auth.usuario){ programadas.estado = "deslogado"; programadas.lista = []; renderProgs(); return; }
-  programadas.estado = "carregando"; renderProgs();
+  if(!silencioso){ programadas.estado = "carregando"; renderProgs(); }
   try {
     const r = await api("GET", "/api/compras-programadas");
     programadas.estado = r.ok ? "ok" : "erro";
@@ -977,8 +976,55 @@ function renderProgs(){
     <div class="order">
       <div class="ohead"><span>🔁 ${g.quantidade}× ${esc(g.nome_produto)}</span>${g.status === "pausada" ? `<span class="status st-pausada">Pausada</span>` : ""}</div>
       <div class="oitems">${g.status === "pausada" ? "Pausada" : `Próxima entrega em ${fmtData(dataDaApi(g.proxima_entrega))}`}, a cada ${g.frequencia_dias} dias.</div>
+      <div class="prog-actions">
+        <select class="freq" data-frequencia="${g.id}" aria-label="Frequência de entrega">${[30, 45, 60].map(v => `<option value="${v}" ${v === g.frequencia_dias ? "selected" : ""}>A cada ${v} dias</option>`).join("")}</select>
+        ${g.status === "pausada"
+          ? `<button class="btn btn-ghost btn-sm" type="button" data-acao="retomar" data-id="${g.id}">Retomar</button>`
+          : `<button class="btn btn-ghost btn-sm" type="button" data-acao="pausar" data-id="${g.id}">Pausar</button>
+             <button class="btn btn-ghost btn-sm" type="button" data-acao="pular" data-id="${g.id}">Pular próxima</button>`}
+        <button class="btn btn-danger btn-sm" type="button" data-acao="cancelar" data-id="${g.id}">Cancelar</button>
+      </div>
     </div>`).join("");
 }
+
+const MENSAGEM_DA_ACAO = {
+  pausar: () => "Compra programada pausada",
+  retomar: g => `Compra programada retomada. Próxima entrega em ${fmtData(dataDaApi(g.proxima_entrega))}`,
+  pular: g => `Entrega pulada. Próxima em ${fmtData(dataDaApi(g.proxima_entrega))}`,
+  cancelar: () => "Compra programada cancelada"
+};
+
+$("progs").addEventListener("change", async e => {
+  const seletor = e.target.closest("[data-frequencia]"); if(!seletor) return;
+  seletor.disabled = true;
+  try {
+    const r = await api("POST", `/api/compras-programadas/${seletor.dataset.frequencia}/trocar-frequencia`, { frequencia_dias: Number(seletor.value) });
+    if(r.ok) toast(r.dados.status === "pausada"
+      ? `Frequência alterada para ${r.dados.frequencia_dias} dias`
+      : `Frequência alterada para ${r.dados.frequencia_dias} dias. Próxima entrega em ${fmtData(dataDaApi(r.dados.proxima_entrega))}`);
+    else if(r.status === 401){ apagarToken(); auth.usuario = null; renderContaTopo(); toast("Sua sessão expirou. Entre de novo."); }
+    else toast(typeof r.dados?.detail === "string" ? r.dados.detail : "Não foi possível trocar a frequência.");
+  } catch {
+    toast("Não foi possível falar com o servidor.");
+  }
+  await carregarProgramadas(true);
+});
+
+$("progs").addEventListener("click", async e => {
+  const botao = e.target.closest("[data-acao]"); if(!botao) return;
+  const acao = botao.dataset.acao;
+  if(acao === "cancelar" && !confirm("Cancelar esta compra programada? Não dá para desfazer.")) return;
+  botao.disabled = true;
+  try {
+    const r = await api("POST", `/api/compras-programadas/${botao.dataset.id}/${acao}`);
+    if(r.ok) toast(MENSAGEM_DA_ACAO[acao](r.dados));
+    else if(r.status === 401){ apagarToken(); auth.usuario = null; renderContaTopo(); toast("Sua sessão expirou. Entre de novo."); }
+    else toast(typeof r.dados?.detail === "string" ? r.dados.detail : "Não foi possível concluir a ação.");
+  } catch {
+    toast("Não foi possível falar com o servidor.");
+  }
+  await carregarProgramadas(true);
+});
 
 /* wiring */
 bindSeg($("segPet"), v => { state.pet = v; renderBuilder(); });

@@ -27,6 +27,10 @@ class SqlAlchemyCompraProgramadaRepository:
         self._session.flush()
         return _para_entidade(model)
 
+    def buscar_por_id(self, compra_id: int) -> CompraProgramada | None:
+        model = self._session.get(CompraProgramadaModel, compra_id)
+        return _para_entidade(model) if model else None
+
     def listar_do_usuario(self, usuario_id: int) -> list[CompraProgramada]:
         consulta = (
             select(CompraProgramadaModel)

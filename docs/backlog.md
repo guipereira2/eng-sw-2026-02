@@ -16,7 +16,7 @@ As regras de negócio vieram do protótipo em `frontend/index.html`, que foi só
 | Assinar o Clube (implementado, com provisórios)| HU04, HU05, HU06 | `assinaturas` |
 | Gerenciar a assinatura (HU07 e HU08 implementadas) | HU07, HU08, HU09, HU10, HU11 | `assinaturas` |
 | Carrinho e pedidos da loja (implementado, com provisórios) | HU12, HU13, HU14, HU15 | `pedidos` |
-| Compra programada (HU16 implementada) | HU16, HU17, HU18 | `pedidos` |
+| Compra programada (implementado) | HU16, HU17, HU18 | `pedidos` |
 | Pagamentos | HU19 | `pagamentos` |
 
 As histórias marcadas com **(se der tempo)** podem ficar de fora se o prazo apertar.
@@ -29,7 +29,6 @@ Escolhas feitas porque uma parte de outro fluxo ainda não existia. Cada uma diz
 |---|---|---|---|
 ||
 | Fachada do `catalogo` | A função `buscar_produtos(session, ids)` foi criada pelo fluxo de pedidos, junto com `buscar_por_ids` no repositório. | O carrinho precisa de preço e nome, e a HU03 ainda não tinha sido feita. | Quem pegar a HU03 não precisa refazer: só seguir com listagem, filtros e rotas. |
-| Compra programada | Ao finalizar o pedido, cada item com frequência já gera uma compra programada. A entidade `CompraProgramada`, a tabela `compras_programadas` e o repositório (só `salvar`) já existem. | Decisão do grupo de adiantar a criação junto com a HU13. | Quem pegar a HU16 a HU18 continua desses arquivos: falta listar, pausar, retomar, pular, cancelar e trocar frequência. |
 | Pagamento do pedido | O pedido nasce `Pago`, mas nenhum pagamento é registrado. | O módulo `pagamentos` (HU19) ainda não existe. | Quando a HU19 existir: chamar `registrar_pagamento` no fim de `pedidos/application/finalizar_pedido.py`. |
 | Pagamento da assinatura | `PagamentosProvisorio` (em `assinaturas/adapters/integracoes.py`) não grava nada: a cobrança da assinatura é só simulada. | O módulo `pagamentos` (HU19) ainda não existe. | Quando a HU19 existir: criar uma classe que chame `pagamentos.facade.registrar_pagamento` com `origem="assinatura"` e usar no lugar do `PagamentosProvisorio` em `assinaturas/adapters/rotas.py`. |
 
@@ -717,7 +716,7 @@ Fica no módulo `pedidos`. Todas as rotas precisam de login.
 - [x] Rota.
 - [x] Teste: cancelada não aparece.
 
-### HU17: Pausar, retomar, pular e cancelar
+### HU17: Pausar, retomar, pular e cancelar (implementado)
 
 > Como cliente, quero controlar minhas compras programadas.
 
@@ -750,15 +749,16 @@ Nenhum tem corpo na requisição.
 
 **Regras:**
 - `ativa` ⇄ `pausada`. `ativa` ou `pausada` → `cancelada`, sem volta. Transição inválida: `409`.
-- Pular soma a frequência (30, 45 ou 60 dias) à próxima entrega.
+- Pular soma a frequência (30, 45 ou 60 dias) à próxima entrega. Só vale para compra ativa: pausada ou cancelada dá `409`.
+- Ao retomar, se a próxima entrega venceu durante a pausa, ela passa a ser hoje + frequência. Se ainda não venceu, fica como estava.
 - Compra programada de outro usuário: `404`.
 
 **Tarefas:**
-- [ ] Métodos na entidade.
-- [ ] Casos de uso e rotas.
-- [ ] Testes de cada transição.
+- [x] Métodos na entidade (`pausar`, `retomar`, `pular`, `cancelar` em `pedidos/domain/compra_programada.py`).
+- [x] Casos de uso e rotas.
+- [x] Testes de cada transição.
 
-### HU18: Trocar a frequência (se der tempo)
+### HU18: Trocar a frequência (implementado)
 
 > Como cliente, quero mudar de quanto em quanto tempo recebo um item.
 
@@ -783,11 +783,13 @@ Nenhum tem corpo na requisição.
 **Regras:**
 - Só 30, 45 ou 60 (senão, `422`).
 - A próxima entrega muda pela diferença: de 30 para 45 dias, soma 15; de 60 para 30, subtrai 30.
+- A próxima entrega nunca fica antes de amanhã: se a diferença levar para hoje ou para o passado, vira amanhã.
+- Pausada pode trocar e continua pausada. Cancelada: `409`. A mesma frequência não muda nada.
 
 **Tarefas:**
-- [ ] Método `trocar_frequencia()` na entidade.
-- [ ] Caso de uso e rota.
-- [ ] Testes: aumentar, diminuir, frequência inválida.
+- [x] Método `trocar_frequencia()` na entidade.
+- [x] Caso de uso e rota.
+- [x] Testes: aumentar, diminuir, frequência inválida.
 
 ## Fluxo: Pagamentos
 
