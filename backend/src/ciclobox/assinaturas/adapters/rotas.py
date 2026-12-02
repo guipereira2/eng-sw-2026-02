@@ -14,6 +14,11 @@ from ciclobox.assinaturas.adapters.schemas import (
 from ciclobox.assinaturas.application.assinar import assinar
 from ciclobox.assinaturas.application.avancar_entrega import avancar_entrega
 from ciclobox.assinaturas.application.buscar_minha_assinatura import buscar_minha_assinatura
+from ciclobox.assinaturas.application.gerenciar_assinatura import (
+    pausar_assinatura,
+    pular_caixa,
+    retomar_assinatura,
+)
 from ciclobox.assinaturas.domain.plano import PLANOS
 from ciclobox.assinaturas.domain.simulacao import simular_assinatura
 from ciclobox.contas.facade import UsuarioLogado
@@ -77,4 +82,24 @@ def ver_minha_assinatura(session: Sessao, usuario_id: UsuarioLogado) -> Assinatu
 @router.post("/assinaturas/minha/avancar-entrega")
 def avancar_entrega_da_caixa(session: Sessao, usuario_id: UsuarioLogado) -> AssinaturaResposta:
     assinatura = avancar_entrega(usuario_id, SqlAlchemyAssinaturaRepository(session))
+    return AssinaturaResposta.de(assinatura)
+
+
+@router.post("/assinaturas/minha/pausar")
+def pausar(session: Sessao, usuario_id: UsuarioLogado) -> AssinaturaResposta:
+    assinatura = pausar_assinatura(usuario_id, SqlAlchemyAssinaturaRepository(session))
+    return AssinaturaResposta.de(assinatura)
+
+
+@router.post("/assinaturas/minha/retomar")
+def retomar(session: Sessao, usuario_id: UsuarioLogado) -> AssinaturaResposta:
+    assinatura = retomar_assinatura(
+        usuario_id, date.today(), SqlAlchemyAssinaturaRepository(session)
+    )
+    return AssinaturaResposta.de(assinatura)
+
+
+@router.post("/assinaturas/minha/pular")
+def pular(session: Sessao, usuario_id: UsuarioLogado) -> AssinaturaResposta:
+    assinatura = pular_caixa(usuario_id, SqlAlchemyAssinaturaRepository(session))
     return AssinaturaResposta.de(assinatura)

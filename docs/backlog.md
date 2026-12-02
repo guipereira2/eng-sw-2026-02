@@ -14,7 +14,7 @@ As regras de negócio vieram do protótipo em `frontend/index.html`, que foi só
 | Login e cadastro (implementado) | HU01, HU02 | `contas` |
 | Catálogo (implementado) | HU03 | `catalogo` |
 | Assinar o Clube (implementado, com provisórios)| HU04, HU05, HU06 | `assinaturas` |
-| Gerenciar a assinatura | HU07, HU08, HU09, HU10, HU11 | `assinaturas` |
+| Gerenciar a assinatura (HU07 e HU08 implementadas) | HU07, HU08, HU09, HU10, HU11 | `assinaturas` |
 | Carrinho e pedidos da loja (implementado, com provisórios) | HU12, HU13, HU14, HU15 | `pedidos` |
 | Compra programada (HU16 implementada) | HU16, HU17, HU18 | `pedidos` |
 | Pagamentos | HU19 | `pagamentos` |
@@ -350,7 +350,7 @@ Erro de assinatura duplicada:
 
 Todas as rotas precisam de login e agem sobre a assinatura do usuário logado. Todas devolvem a assinatura atualizada, no mesmo formato do `GET /api/assinaturas/minha`.
 
-### HU07: Pausar e retomar
+### HU07: Pausar e retomar (implementado)
 
 > Como assinante, quero pausar o Clube por um tempo sem perder minha assinatura.
 
@@ -377,13 +377,15 @@ Nenhum dos dois tem corpo na requisição.
 
 **Regras:**
 - Pausar só se estiver `ativa`. Retomar só se estiver `pausada`. Fora disso: `409`.
+- Ao retomar, se a próxima entrega venceu durante a pausa, ela passa a ser hoje + 1 mês. Se ainda não venceu, fica como estava.
+- Sem assinatura não cancelada: `404` (o mesmo do `GET /api/assinaturas/minha`). Vale para as duas histórias.
 
 **Tarefas:**
-- [ ] Métodos `pausar()` e `retomar()` na entidade, que lançam erro de regra quando não pode.
-- [ ] Casos de uso e rotas.
-- [ ] Testes de cada transição permitida e proibida.
+- [x] Métodos `pausar()` e `retomar()` na entidade, que lançam erro de regra quando não pode.
+- [x] Casos de uso e rotas.
+- [x] Testes de cada transição permitida e proibida.
 
-### HU08: Pular a próxima caixa
+### HU08: Pular a próxima caixa (implementado)
 
 > Como assinante, quero pular a caixa do próximo mês.
 
@@ -408,12 +410,12 @@ Nenhum dos dois tem corpo na requisição.
 
 **Regras:**
 - Só com a assinatura `ativa`. Senão, `409`.
-- `proxima_entrega` avança um mês.
+- `proxima_entrega` avança um mês. Se o dia não existir no mês seguinte (31/01), usa o último dia (28/02).
 
 **Tarefas:**
-- [ ] Método `pular_caixa()` na entidade.
-- [ ] Caso de uso e rota.
-- [ ] Testes: pular ativa, pular pausada, pular cancelada.
+- [x] Método `pular_caixa()` na entidade.
+- [x] Caso de uso e rota.
+- [x] Testes: pular ativa, pular pausada, pular cancelada (na rota, a cancelada dá `404`, porque não é mais "a minha assinatura").
 
 ### HU09: Trocar de plano
 
