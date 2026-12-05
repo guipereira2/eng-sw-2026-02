@@ -1,4 +1,4 @@
-/* Ícones das categorias: silhuetas simples e reconhecíveis sobre um fundo suave na cor da categoria. */
+/* Ícones: o emoji do item quando houver; senão, a silhueta da categoria. Os dois sobre um fundo suave na cor da categoria. */
 const COR_DA_CATEGORIA = {"Alimentação": "c-am", "Petiscos": "c-vm", "Brinquedos": "c-az", "Higiene": "c-az", "Acessórios": "c-vm"};
 
 const DESENHO_DA_CATEGORIA = {
@@ -14,9 +14,26 @@ const DESENHO_DA_CATEGORIA = {
   "Acessórios": `<ellipse cx="12" cy="16" rx="4.6" ry="3.9"/><circle cx="6.3" cy="10.6" r="2"/><circle cx="9.8" cy="6.9" r="2.1"/><circle cx="14.2" cy="6.9" r="2.1"/><circle cx="17.7" cy="10.6" r="2"/>`
 };
 
-function tile(categoria){
+// Emoji de cada item, pelo nome: produtos da loja (seed da migration de produtos) e itens da caixa do Clube.
+// Item sem emoji aqui usa o desenho da categoria.
+const EMOJI_DO_ITEM = {
+  "Ração cães adultos 10 kg": "🐶", "Ração gatos castrados 3 kg": "🐱",
+  "Areia sanitária 4 kg": "🪣", "Tapete higiênico 30 un.": "🧻",
+  "Ossinho de frango 200 g": "🦴", "Bifinho de carne 500 g": "🥩", "Snack de salmão 80 g": "🐟",
+  "Kit com 3 bolinhas": "🥎", "Ratinho com catnip": "🐭", "Varinha de penas": "🪶",
+  "Shampoo neutro 500 ml": "🧴", "Escova de silicone": "🪮",
+  "Comedouro de inox": "🥣", "Guia retrátil 5 m": "🦮", "Arranhador de papelão": "📦", "Caminha redonda": "🛏️",
+  "Ossinho de frango": "🦴", "Bolinha que quica torto": "🥎", "Mordedor cesta": "🪢", "Colônia suave": "🌿",
+  "Snack de salmão": "🐟", "Novelo com guizo": "🧶", "Escovinha de silicone": "🪮"
+};
+
+function tile(categoria, nome){
+  const emoji = EMOJI_DO_ITEM[nome];
   const desenho = DESENHO_DA_CATEGORIA[categoria] || DESENHO_DA_CATEGORIA["Acessórios"];
-  return `<span class="tile ${COR_DA_CATEGORIA[categoria] || "c-az"}"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">${desenho}</svg></span>`;
+  const conteudo = emoji
+    ? `<span class="emoji" aria-hidden="true">${emoji}</span>`
+    : `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">${desenho}</svg>`;
+  return `<span class="tile ${COR_DA_CATEGORIA[categoria] || "c-az"}">${conteudo}</span>`;
 }
 
 function preencherIcones(raiz = document){
