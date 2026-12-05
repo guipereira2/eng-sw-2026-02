@@ -35,7 +35,7 @@ function renderStore(){
 
 const cartaoDoProduto = p => `
     <div class="prod">
-      ${tile(p.categoria)}
+      ${tile(p.categoria, p.nome)}
       <div class="corpo">
         <div class="meta">${esc(p.categoria)} · ${PET_LABEL[p.pet]}</div>
         <h3>${esc(p.nome)}</h3>
@@ -93,7 +93,7 @@ function renderCart(){
   $("cartLines").innerHTML = ids.map(id => {
     const p = produtos.get(Number(id)), q = cart[id];
     return `<div class="cline">
-      ${tile(p.categoria)}
+      ${tile(p.categoria, p.nome)}
       <div><div class="nm">${esc(p.nome)}</div><div class="sm">${brl(Number(p.preco))} cada · <button class="linkbtn" type="button" data-act="rm" data-id="${id}">Remover</button></div>${p.aceita_programada ? freqSelect(id) : ""}</div>
       <div class="qty"><button type="button" data-act="dec" data-id="${id}" aria-label="Diminuir">−</button>${q}<button type="button" data-act="inc" data-id="${id}" aria-label="Aumentar">+</button></div>
     </div>`;
