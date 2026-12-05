@@ -139,5 +139,4 @@ docs/                   Backlog e modelo de dados
 | Gabriel Machado | [@hrmGabriel](https://github.com/hrmGabriel) | Conta (HU01 e HU02) e gerenciar a assinatura (HU07 a HU11) |
 | Giuliana | [@giupradop](https://github.com/giupradop) | Backlog, modelo de dados, catálogo (HU03) e carrinho e pedidos (HU12 a HU15) |
 | Guilherme | [@guipereira2](https://github.com/guipereira2) | Estrutura do back-end, compra programada (HU16 a HU18), pagamentos (HU19) e front-end |
-| Gustavo Moreira Pacheco | [@GustavoMoreiraPacheco](https://github.com/GustavoMoreiraPacheco) | |
 | Thaís Souza de Melo | [@ts-melo](https://github.com/ts-melo) | Assinar o Clube (HU04 a HU06) e entrega da caixa do Clube |
