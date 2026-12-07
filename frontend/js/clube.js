@@ -60,7 +60,9 @@ function renderPlans(){
 
 function renderMonth(){
   $("caixaTitle").textContent = state.pet === "cao" ? "Na caixa deste mês, versão cão" : "Na caixa deste mês, versão gato";
-  $("monthGrid").innerHTML = ITEMS[state.pet].map(i => `<li>${tile(i.cat)}<div><b>${i.n}</b><span>${i.d}</span></div></li>`).join("");
+  $("monthGrid").innerHTML = ITEMS[state.pet].map(i => `<li>${tile(i.cat, i.n)}<div><b>${i.n}</b><span>${i.d}</span></div></li>`).join("");
+  // Os itens do mês saltando da caixa de papelão do "Monte a caixa".
+  $("boxItems").innerHTML = ITEMS[state.pet].map(i => `<span class="em">${EMOJI_DO_ITEM[i.n] || "🎁"}</span>`).join("");
 }
 
 /* checkout da assinatura: totais e cupom pela simulação (HU05), confirmação pela API (HU06) */
